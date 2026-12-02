@@ -112,10 +112,16 @@ void PrtZone(void)
 	 * lgAbTaON set true when element table used */
 	if( !dense.lgDenFlucOn || abund.lgAbTaON )
 	{
-		fprintf( ioQQQ, " Abun:" );
 		for( i=0; i < LIMELM; i++ )
 		{
-			fprintf( ioQQQ,PrintEfmt("%8.1e", dense.gas_phase[i] ));
+			if( (i%15) == 0 )
+			{
+				if( i == 0 )
+					fprintf( ioQQQ, " Abundance:" );
+				else
+					fprintf( ioQQQ, "\n           " );
+			}
+			fprintf( ioQQQ,PrintEfmt(" %.1e", dense.gas_phase[i] ));
 		}
 		fprintf( ioQQQ, "\n" );
 	}

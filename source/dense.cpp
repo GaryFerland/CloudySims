@@ -63,6 +63,8 @@ void ScaleAllDensities(realnum factor)
 		{
 			ScaleIonDensities( nelem, factor );
 			dense.SetGasPhaseDensity( nelem, dense.gas_phase[nelem] * factor);
+			if( nelem == ipHYDROGEN && deut.lgElmtOn )
+				deut.gas_phase *= factor;
 		}
 	}
 
@@ -87,6 +89,15 @@ void ScaleAllDensities(realnum factor)
 	ASSERT(lgElemsConserved());
 }
 
+STATIC void ScaleIonDensitiesHydrogen( const realnum factor )
+{
+	dense.xIonDense[ipHYDROGEN][0] *= factor;
+	dense.xIonDense[ipHYDROGEN][1] *= factor;
+	double renorm;
+	iso_renorm(ipHYDROGEN, ipH_LIKE, renorm);
+	return;
+}
+
 void ScaleIonDensities( const long nelem, const realnum factor )
 {
 	double renorm;
@@ -98,7 +109,7 @@ void ScaleIonDensities( const long nelem, const realnum factor )
 	}
 	
 	if( nelem==ipHYDROGEN && deut.lgElmtOn )
-		ScaleDensitiesDeuterium( factor );
+		ScaleIonDensitiesDeuterium( factor );
 
 	return;
 }
@@ -312,8 +323,6 @@ namespace {
 	{
 		DEBUG_ENTRY( "RebalanceAbundances()" );
 
-		ASSERT( !deut.lgElmtOn );  // molecules containing deuterium not handled here
-
 		bool lgModified[LIMELM];
 
 		for( long nelem=ipHYDROGEN; nelem < LIMELM; ++nelem )
@@ -351,7 +360,7 @@ namespace {
 		dense.updateXMolecules();
 		deut.updateXMolecules();
 
-		for( long nelem=ipHYDROGEN; nelem < LIMELM; ++nelem)
+		for( long nelem=ipHYDROGEN; nelem < LIMELM; ++nelem )
 		{
 			if( !lgModified[nelem] || !dense.lgElmtOn[nelem] )
 				continue;
@@ -367,7 +376,22 @@ namespace {
 			ASSERT( ion_new >= 0.0 );
 			ASSERT( ion_old > 0.0 );  // avoid divide-by-zero; ion_new being 0 is physically possible
 
-			ScaleIonDensities(nelem, (realnum)(ion_new / ion_old));  // minor dtype loss of precision here
+			// hydrogen needs special care since deuterium may have been switched on
+			if( nelem == ipHYDROGEN )
+			{
+				// factor may be different for H and D, so handle cases separately
+				ScaleIonDensitiesHydrogen((realnum)(ion_new / ion_old));  // minor dtype loss of precision here
+				if( deut.lgElmtOn )
+				{
+					ion_new = deut.gas_phase - deut.xMolecules();
+					ion_old = deut.xIonDense[0] + deut.xIonDense[1];
+					ASSERT( ion_new >= 0.0 );
+					ASSERT( ion_old > 0.0 );
+					ScaleIonDensitiesDeuterium((realnum)(ion_new / ion_old));
+				}
+			}
+			else
+				ScaleIonDensities(nelem, (realnum)(ion_new / ion_old));
 		}
 	}
 }

@@ -17,9 +17,8 @@ void t_deuterium::updateXMolecules()
 	total_molecule_deut(m_xMolecules);
 }
 
-void ScaleDensitiesDeuterium( const realnum &factor )
+void ScaleIonDensitiesDeuterium( const realnum &factor )
 {
-	deut.gas_phase *= factor;
 	deut.xIonDense[0] *= factor;
 	deut.xIonDense[1] *= factor;
 	return;
