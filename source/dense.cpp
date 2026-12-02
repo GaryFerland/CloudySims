@@ -326,7 +326,15 @@ namespace {
 
 			molecule::nNucsMap& nuclides = mole_global.list[i]->nNuclide;
 
-			double factor = 1.0;  // running minimum
+			/* Do not allow factor to become larger than 1.0 to avoid ionic abundances going
+			 * negative further down. If the total abundance of an element is decreased, we
+			 * also need to decrease the abundance of relevant molecular species to avoid
+			 * ionic abundances going negative. For this we use the factor from the most
+			 * restrictive element, which is determined here using a running minimum. If the
+			 * total abundance of an element is increased, it is safe to not touch the
+			 * molecular abundances and dump all the extra nuclides in the ions. See also the
+			 * comment below at the start of AbundChange() */
+			double factor = 1.0;
 
 			for( const auto& entry : nuclides )
 				factor = MIN2(factor, abund_ratio[entry.first->el()->Z-1]);
@@ -368,7 +376,17 @@ bool AbundChange( )
 {
 	DEBUG_ENTRY( "AbundChange()" );
 
-	/* The routine here will probably lead to material being dumped into the ionic species,
+	/* AbundChange() handles all commands or functionality that modify the gas-phase abundances
+	 * of elements as a function of radius. Simply modifying the abundances will not work as that
+	 * would trip lgElemsConserved(), so a more careful approach is needed. The latter routine
+	 * checks whether the sum of all atoms, ions, and molecular species add up to the total
+	 * abundance. So AbundChange() will need to modify the abundance of all relevant ions and
+	 * molecular species such that a) the sum adds up to the new value of the total abundance,
+	 * and b) none of the new abundances are negative. Note that the goal is NOT to come up with
+	 * realistic abundances. The next molecular network solve will take care of that and readjust
+	 * the values we set here to a correct solution of the state of the gas.
+	 *
+	 * The routine here will probably lead to material being dumped into the ionic species,
 	 * but this should slosh back at the next molecular network solve. The current procedure is 
 	 * at least a) conservative; b) consistent with the pure-ion case. */	
 
