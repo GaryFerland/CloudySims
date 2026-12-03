@@ -2,15 +2,29 @@ title test the abundance table command
 # this script does a quick test of the element table command,
 # as well as deuterium chemistry
 #
+# commands controlling continuum =========
+table ism
+extinguish 23
+#
 # commands for density & abundances =========
+hden 5
+abundances ism
 element carbon table depth
--30 -3.6003
-10 -3.6003
+-30 -4
+0 -5
+0.4 -6
+10 -6.5
 end
 element hydrogen isotopes (1, 1) (2, 2e-5)
 #
 # other commands for details     =========
-test molecules
+stop zone 2
+stop temperature off
+set dr 0
+case b
+cosmic ray background linear 0.1266
+constant temperature 50
+constant grain temperature 20
 #
 # commands controlling output    =========
 print column density
@@ -20,8 +34,12 @@ save continuum "func_abuntable.con"
 save overview "func_abuntable.ovr"
 #
 # commands giving the asserts    =========
-monitor "HD" column density   -1.326
-monitor "D2" column density   -2.310
+monitor eden 0.5977
+monitor molecular fraction H2 -1.521  error 0.1
+monitor "H2" column density    3.780  error 0.1
+monitor "HD" column density   -0.9902 error 0.1
+monitor "D2" column density   -1.669  error 0.1
+monitor "CO" column density   -0.2810 error 0.1
 #
 # func_abuntable.in
 # class function
@@ -32,6 +50,5 @@ For most if its life, Cloudy could not run this sim because adjusting
 abundances in molecular environments did not conserve nuclides. This
 sim makes sure that this bug does not reappear. The code for adjusting
 the abundances in AbundChange() has a special case for deuterium
-chemistry, so that is exercised here as well. The carbon abundance set
-up in the table is constant and equal to the default abundance so that
-the monitors that are part of the TEST MOLECULES command do not trip.
+chemistry, so that is exercised here as well. This sim is a modified
+version of the TEST MOLECULES command.
