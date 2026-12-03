@@ -1,0 +1,37 @@
+title test the abundance table command
+# this script does a quick test of the element table command,
+# as well as deuterium chemistry
+#
+# commands for density & abundances =========
+element carbon table depth
+-30 -3.6003
+10 -3.6003
+end
+element hydrogen isotopes (1, 1) (2, 2e-5)
+#
+# other commands for details     =========
+test molecules
+#
+# commands controlling output    =========
+print column density
+save performance "func_abuntable.per"
+save monitors "func_abuntable.asr"
+save continuum "func_abuntable.con"
+save overview "func_abuntable.ovr"
+#
+# commands giving the asserts    =========
+monitor "HD" column density   -1.326
+monitor "D2" column density   -2.310
+#
+# func_abuntable.in
+# class function
+# ========================================
+# 
+
+For most if its life, Cloudy could not run this sim because adjusting
+abundances in molecular environments did not conserve nuclides. This
+sim makes sure that this bug does not reappear. The code for adjusting
+the abundances in AbundChange() has a special case for deuterium
+chemistry, so that is exercised here as well. The carbon abundance set
+up in the table is constant and equal to the default abundance so that
+the monitors that are part of the TEST MOLECULES command do not trip.
