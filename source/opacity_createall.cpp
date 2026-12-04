@@ -261,12 +261,16 @@ void OpacityCreateAll()
 	 * >>refer	Klein-Nishina	cs	Rybicki and Lightman */
 	for( i=opac.ipCKshell; i < rfield.nflux_with_check; i++ )
 	{
-		dx = rfield.anu(i)/3.7573e4;
+		dx = rfield.anu(i)*EN1RYD/(ELECTRON_MASS*pow2(SPEEDLIGHT));
 
+		/* >>chng 26 dec 04 correct error in exponential for KN cross section
+		 * reported by S Bianchi; in the last term of the expression, the denominator (1+2*dx)
+		 * was raised to the third rather than the second power (see Rybicki & Lightman 1979, Eq. 7.5)
+		 * Fix caused minimal changes in large column density BLR clouds */
 		opac.OpacStack.emplace_back( SIGMA_THOMSON*3.e0/4.e0*((1.e0 + 
 		  dx)/POW3(dx)*(2.e0*dx*(1.e0 + dx)/(1.e0 + 2.e0*dx) - log(1.e0+
 		  2.e0*dx)) + 1.e0/2.e0/dx*log(1.e0+2.e0*dx) - (1.e0 + 3.e0*
-		  dx)/POW3(1.e0 + 2.e0*dx)) );
+		  dx)/POW2(1.e0 + 2.e0*dx)) );
 	}
 	opac.nOpacTot += rfield.nflux_with_check - 1 + 1;
 
