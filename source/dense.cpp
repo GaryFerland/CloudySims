@@ -304,16 +304,6 @@ bool AbundChange( )
 {
 	DEBUG_ENTRY( "AbundChange()" );
 
-	fixit("AbundChange breaks conservation if molecular abundance is finite");
-
-	// Suggested improved procedure:
-	// 1. Scale all molecules by the scaling for their most restrictive constituent
-	// 2. dense.updateXMolecules();
-	// 3. Scale ionic species so as to maintain conservation
-	// This will probably lead to material being dumped into the ionic species,
-	// but this should slosh back at the next molecular network solve.  This
-	// procedure is at least a) conservative; b) consistent with the pure-ion case.
-
 	/* this will be set true if density or abundances change in this zone */
 	bool lgChange = false;
 
@@ -322,22 +312,79 @@ bool AbundChange( )
 	if( abund.lgAbTaON )
 	{
 		lgChange = true;
-		for( long nelem=1; nelem < LIMELM; nelem++ )
+		// Determine all abundance changes before changing any species.
+		double scale[LIMELM];
+		for( long nelem=0; nelem<LIMELM; ++nelem )
+			scale[nelem] = 1.;
+		for( long nelem=1; nelem<LIMELM; ++nelem )
 		{
 			if( abund.AbunTab[nelem].nvals() > 0 )
 			{
 				double abun = abund.AbunTab[nelem].tabval(radius.Radius,radius.depth)*
-				  dense.gas_phase[ipHYDROGEN];
-
-				double hold = abun/dense.gas_phase[nelem];
-				dense.SetGasPhaseDensity( nelem, (realnum)abun );
-
-				for( long ion=0; ion < (nelem + 2); ion++ )
-				{
-					dense.xIonDense[nelem][ion] *= (realnum)hold;
-				}
+					dense.gas_phase[ipHYDROGEN];
+				if( dense.gas_phase[nelem] > 0. )
+					scale[nelem] = abun/dense.gas_phase[nelem];
+				dense.SetGasPhaseDensity(nelem, (realnum)abun);
 			}
 		}
+
+		// A molecule is limited by its most depleted constituent. Do not
+		// increase molecular populations here: the chemistry solver will
+		// redistribute the available nuclei after the abundance change.
+		for( long mol=0; mol<mole_global.num_total; ++mol )
+		{
+			if( mole.species[mol].location != NULL )
+				continue;
+			double fac = 1.;
+			const molecule &spec = *mole_global.list[mol];
+			for( molecule::nNucsMap::const_iterator atom=spec.nNuclide.begin();
+				atom!=spec.nNuclide.end(); ++atom )
+				fac = min(fac, scale[atom->first->el()->Z-1]);
+			mole.species[mol].den *= fac;
+		}
+		dense.updateXMolecules();
+		deut.updateXMolecules();
+
+		// Put the remaining nuclei into the ion ladder, retaining the
+		// previous ion fractions. Include elements whose total abundance
+		// did not change: molecules shared with depleted elements may have
+		// released some of their nuclei.
+		for( long nelem=0; nelem<LIMELM; ++nelem )
+		{
+			if( !dense.lgElmtOn[nelem] )
+				continue;
+			double ions = 0.;
+			for( long ion=0; ion<nelem+2; ++ion )
+				ions += dense.xIonDense[nelem][ion];
+			double available = max(0., double(dense.gas_phase[nelem]) -
+				double(dense.xMolecules(nelem)));
+			if( ions > 0. )
+			{
+				double fac = available/ions;
+				for( long ion=0; ion<nelem+2; ++ion )
+					dense.xIonDense[nelem][ion] *= fac;
+			}
+			else if( available > 0. )
+				dense.xIonDense[nelem][dense.IonLow[nelem]] = available;
+		}
+		if( deut.lgElmtOn )
+		{
+			double ions = deut.xIonDense[0] + deut.xIonDense[1];
+			double available = max(0., double(deut.gas_phase) - double(deut.xMolecules()));
+			if( ions > 0. )
+			{
+				deut.xIonDense[0] *= available/ions;
+				deut.xIonDense[1] *= available/ions;
+			}
+			else
+				deut.xIonDense[0] = available;
+		}
+		// Synchronize the molecular solver's cached atomic populations.
+		for( long mol=0; mol<mole_global.num_total; ++mol )
+			if( mole.species[mol].location != NULL )
+				mole.species[mol].den = *mole.species[mol].location;
+		mole.set_isotope_abundances();
+		ASSERT(lgElemsConserved());
 	}
 
 	/* this is set false if fluctuations abundances command entered,
