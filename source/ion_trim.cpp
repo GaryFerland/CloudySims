@@ -587,7 +587,9 @@ void ion_trim(
 		/* in case where ionization stage was changed the
 		 * density is zero, we set it to SMALLFLOAT since a density
 		 * of zero is not possible */
-		dense.xIonDense[nelem][ion] = MAX2(dense.xIonDense[nelem][ion], SMALLFLOAT);
+		// An absolute floor can exceed the entire budget of a trace element.
+		const double floor = min(double(SMALLFLOAT), 1.e-12*dense.gas_phase[nelem]);
+		dense.xIonDense[nelem][ion] = max(dense.xIonDense[nelem][ion], floor);
 	}
 	return;
 }
@@ -850,7 +852,9 @@ void ion_trim2(
 		/* in case where ionization stage was changed the
 		 * density is zero, we set it to SMALLFLOAT since a density
 		 * of zero is not possible */
-		dense.xIonDense[nelem][ion] = MAX2(dense.xIonDense[nelem][ion], SMALLFLOAT);
+		// An absolute floor can exceed the entire budget of a trace element.
+		const double floor = min(double(SMALLFLOAT), 1.e-12*dense.gas_phase[nelem]);
+		dense.xIonDense[nelem][ion] = MAX2(dense.xIonDense[nelem][ion], floor);
 	}
 	return;
 }
