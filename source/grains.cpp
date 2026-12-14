@@ -3974,11 +3974,11 @@ STATIC void GrainUpdateRadius2()
 	long n2 = grain_interpolate(gv.dstsc0.data(), gv.dstsc.data(), gv.nflux, lgEXTRAPOLATE);
 	ASSERT( n1 == rfield.nflux && n2 == rfield.nflux );
 
-	for( long i=0; i < rfield.nflux; i++ )
-	{
-		/* this must be positive, zero in case of uncontrolled underflow */
-		ASSERT( gv.dstab[i] > 0. && gv.dstsc[i] > 0. );
-	}
+	/* this must be positive, zero in case of uncontrolled underflow */
+	for( long i=0; i < n1; i++ )
+		ASSERT( gv.dstab[i] > 0. );
+	for( long i=0; i < n2; i++ )
+		ASSERT( gv.dstsc[i] > 0. );
 }
 
 
