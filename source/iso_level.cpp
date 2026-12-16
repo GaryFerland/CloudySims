@@ -378,7 +378,27 @@ void iso_level( const long int ipISO, const long int nelem, double &renorm )
 			if( ionbal.RateIoniz[nelem][ion_from][nelem-ipISO] >= 0. )
 			{			  
 				/* ionization from lower ionization stages, cm-3 s-1 */
-				source += ionbal.RateIoniz[nelem][ion_from][nelem-ipISO] * dense.xIonDense[nelem][ion_from];
+				const double ionDensity = dense.xIonDense[nelem][ion_from];
+				double ionizationRate = ionbal.RateIoniz[nelem][ion_from][nelem-ipISO];
+
+				if( ipISO == ipH_LIKE && nelem == ipIRON && ion_from == nelem-1 )
+				{
+					// Direct thermal ionization of Fe XXV 1s^2 leaves Fe XXVI in 1s.
+					// Use the same parent-population weighting as iso_set_ion_rates.
+					const t_iso_sp& parent = iso_sp[ipHE_LIKE][nelem];
+					double parentPopulation = 0.;
+					for( long parentLevel = 0; parentLevel < parent.numLevels_local; ++parentLevel )
+						parentPopulation += parent.st[parentLevel].Pop();
+
+					const double groundFraction = parentPopulation > SMALLFLOAT
+						? parent.st[0].Pop() / parentPopulation : 1.;
+					const double groundRate = MIN2( ionizationRate,
+						parent.fb[0].ColIoniz * dense.EdenHCorr * groundFraction );
+					creation[ipH1s] += groundRate * ionDensity;
+					ionizationRate -= groundRate;
+				}
+
+				source += ionizationRate * ionDensity;
 			}
 			/* recombination to next lower ionization stage, s-1 */
 			if( ion_from == nelem-1-ipISO )
