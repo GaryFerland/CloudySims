@@ -26,6 +26,7 @@ constant temperature 50 linear
 #
 # commands controlling output    =========
 print line optical depths 
+print line column
 save performance "pdr_leiden_f1.per"
 save overview "pdr_leiden_f1.ovr"
 save continuum "pdr_leiden_f1.con"
@@ -48,6 +49,12 @@ save species column densities "pdr_leiden_f1.col" all
 ## >> chng 20 sep 06 change default error to acknowledge stability of ISM chemistry
 monitor set error 0.1
 ##
+## >>chng 26 12 16 GS add this line
+monitor line luminosity "H3+"  95.0525m    -8.021  
+## >>chng 26 12 16 GS add this line
+monitor line luminosity "H3+"  146.900m    -8.990   
+## >>chng 26 12 16 GS add this line
+monitor line luminosity "H3+"  52.4336m   -10.357  
 ## >>chng 13 jul 01, from -1.974 to -7.072, add this monitor
 ## >>chng 15 aug 30, from -7.072 to -7.101, update Si II stout to Laha+ 2015
 monitor line luminosity "Si 2" 34.8046m  -7.101
@@ -207,6 +214,7 @@ monitor "^13CO" 906.599m  -7.557 line intensity
 monitor "CN  " 880.858m  -7.915  line intensity
 # 
 monitor H2 column density 21.904 error 0.1
+monitor "H3+" column density 14.683 error 0.1
 ## 
 ## >>chng 04 oct 19, from 18.02 to 18.06, increse d Mole d Zone
 ## >>chng 05 jun 26, from 18.06 to 18.01, include Federman chemistry
