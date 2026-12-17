@@ -42,11 +42,11 @@ void ion_trim_init()
 			ion_trim_invalidate(nelem);
 			continue;
 		}
-		
+
 		if( dense.lgSetIoniz[nelem] )
 		{
 			/* >>chng 04 jan 13, add this test, caught by Orly Gnat */
-			/* check on actual zero abundances of lower stages - this will only 
+			/* check on actual zero abundances of lower stages - this will only
 			 * happen when ionization is set with element ionization command */
 			ion_trim_from_set(nelem);
 		}
@@ -55,9 +55,9 @@ void ion_trim_init()
 			// IonHigh[n] is the highest stage of ionization present
 			// the IonHigh array index is on the C scale, so [0] is hydrogen
 			// the value is also on the C scale, so element [nelem] can range
-			// from 0 to nelem+1 
+			// from 0 to nelem+1
 			dense.IonHigh[nelem] = nelem + 1;
-			
+
 			dense.IonLow[nelem] = 0;
 			// for very intense radiation fields very heavy elements, N>Fe, will fail
 			// in ion_solver due to ill conditioned matrix.  all populations are in
@@ -66,15 +66,15 @@ void ion_trim_init()
 			{
 				//trim down highest stage to be within incident radiation field
 				while ( ionbal.lgTrimhiOn &&
-						  rfield.anu(Heavy.ipHeavy[nelem][dense.IonHigh[nelem]-1]) > 
-						  rfield.anu(rfield.nflux) && dense.IonHigh[nelem]>1 ) 
+						  rfield.anu(Heavy.ipHeavy[nelem][dense.IonHigh[nelem]-1]) >
+						  rfield.anu(rfield.nflux) && dense.IonHigh[nelem]>1 )
 					--dense.IonHigh[nelem];
-				
+
 				if (ionbal.lgTrimloOn)
 					dense.IonLow[nelem] = max( 0 , dense.IonHigh[nelem]-1 );
 			}
-		}				
-		
+		}
+
 		// make low-stage populations zero
 		for( long ion=0; ion<dense.IonLow[nelem]; ++ion )
 		{
@@ -97,7 +97,7 @@ void ion_trim_from_set()
 		if( dense.lgSetIoniz[nelem] )
 		{
 			ion_trim_from_set(nelem);
-		}			  
+		}			
 	}
 }
 
@@ -115,7 +115,7 @@ STATIC void ion_trim_from_set( long nelem )
 void ion_trim_small (long nelem, double abund_total)
 {
 	DEBUG_ENTRY( "ion_trim_small()" );
-	while( ionbal.lgTrimhiOn && dense.IonHigh[nelem] > dense.IonLow[nelem] && 
+	while( ionbal.lgTrimhiOn && dense.IonHigh[nelem] > dense.IonLow[nelem] &&
 		dense.xIonDense[nelem][dense.IonHigh[nelem]] < 1e-25*abund_total &&
 		dense.IonHigh[nelem] > 1)
 	{
@@ -140,7 +140,7 @@ void mole_ion_trim(void)
 		if( !dense.lgElmtOn[nelem] )
 			continue;
 
-		for (long int ion=0;ion<nelem+2;ion++) 
+		for (long int ion=0;ion<nelem+2;ion++)
 		{
 			if ((*atom)->ipMl[ion] != -1)
 			{
@@ -224,7 +224,7 @@ void ion_trim(
 		trimlo = (realnum)ionbal.trimlo;
 	}
 
-	/* helium is special case since abundance is so high, and He+ CT with 
+	/* helium is special case since abundance is so high, and He+ CT with
 	 * CO is the dominant CO destruction process in molecular regions */
 	if( nelem == ipHELIUM )
 	{
@@ -242,22 +242,22 @@ void ion_trim(
 			if( conv.lgSearch )
 			{
 				/* during search phase we may be quite far from solution, in the
-				 * case of a PDR sim the electron density may be vastly higher 
+				 * case of a PDR sim the electron density may be vastly higher
 				 * than it will be with stable solution.  He++ can be very important
 				 * for the chemistry and we want to consider it.  Make the
 				 * threshold for ignoring He++ much higher than normal to prevent
 				 * a premature removal of the ion */
-				trimhi = MIN2( trimhi , 1e-17f ); 
+				trimhi = MIN2( trimhi , 1e-17f );
 			}
 			else
 			{
 				/* similar smaller upper limit for ion*/
-				trimhi = MIN2( trimhi , 1e-12f ); 
+				trimhi = MIN2( trimhi , 1e-12f );
 			}
 		}
 	}
 
-	/* logic for PDRs, for elements included in chemistry, need stable solutions, 
+	/* logic for PDRs, for elements included in chemistry, need stable solutions,
 	 * keep 3 ion stages in most cases - added by NA to do HII/PDR sims */
 	if( !mole_global.lgNoMole )
 	{
@@ -277,9 +277,9 @@ void ion_trim(
 	if( conv.lgSearch )
 	{
 		/* special - trim down higher stages if they have essentially zero abundance */
-		while( ionbal.lgTrimhiOn && 
-			(dense.xIonDense[nelem][dense.IonHigh[nelem]]/dense.gas_phase[nelem] < dense.density_low_limit || 
-			dense.xIonDense[nelem][dense.IonHigh[nelem]] < dense.density_low_limit ) && 
+		while( ionbal.lgTrimhiOn &&
+			(dense.xIonDense[nelem][dense.IonHigh[nelem]]/dense.gas_phase[nelem] < dense.density_low_limit ||
+			dense.xIonDense[nelem][dense.IonHigh[nelem]] < dense.density_low_limit ) &&
 			/* >>chng 02 may 12, rm +1 since this had effect of not allowing fully atomic */
 			dense.IonHigh[nelem] > dense.IonLow[nelem] )
 		{
@@ -305,14 +305,14 @@ void ion_trim(
 		}
 
 		/* special - trim up lower stages trim if they have essentially zero abundance */
-		while( ionbal.lgTrimloOn && 
-			(dense.xIonDense[nelem][dense.IonLow[nelem]]/dense.gas_phase[nelem] < dense.density_low_limit || 
-			dense.xIonDense[nelem][dense.IonLow[nelem]] < dense.density_low_limit ) && 
+		while( ionbal.lgTrimloOn &&
+			(dense.xIonDense[nelem][dense.IonLow[nelem]]/dense.gas_phase[nelem] < dense.density_low_limit ||
+			dense.xIonDense[nelem][dense.IonLow[nelem]] < dense.density_low_limit ) &&
 			dense.IonLow[nelem] < dense.IonHigh[nelem] - 1 )
 		{
 			/* dense.xIonDense[nelem][i] is density of ith ionization stage (cm^-3)
 			 * there is no-1 since we are removing the agent that heats */
-			dense.xIonDense[nelem][dense.IonLow[nelem]+1] += 
+			dense.xIonDense[nelem][dense.IonLow[nelem]+1] +=
 				dense.xIonDense[nelem][dense.IonLow[nelem]];
 			dense.xIonDense[nelem][dense.IonLow[nelem]] = 0.;
 			/* >>chng 01 aug 04, remove -1 which clobbers thermal.heating when IonLow == 0 */
@@ -346,19 +346,19 @@ void ion_trim(
 	}
 
 	/* trim down high stages that have too small an abundance */
-	while( ionbal.lgTrimhiOn && 
-		dense.IonHigh[nelem] > dense.IonLow[nelem]  && 
-		( (dense.xIonDense[nelem][dense.IonHigh[nelem]]/dense.gas_phase[nelem] <= 
+	while( ionbal.lgTrimhiOn &&
+		dense.IonHigh[nelem] > dense.IonLow[nelem]  &&
+		( (dense.xIonDense[nelem][dense.IonHigh[nelem]]/dense.gas_phase[nelem] <=
 		trimhi ) ||
 		(dense.xIonDense[nelem][dense.IonHigh[nelem]] <= dense.density_low_limit ) )
-		) 
+		)
 	{
 		/* >>chng 03 sep 30, the atom and its first ion are a special case
 		 * since we want to compute even trivial ions in molecular clouds */
 		if( dense.IonHigh[nelem]>1 ||
 			(dense.IonHigh[nelem]==1&&dense.xIonDense[nelem][1]<100.*dense.density_low_limit) )
 		{
-			dense.xIonDense[nelem][dense.IonHigh[nelem]-1] += 
+			dense.xIonDense[nelem][dense.IonHigh[nelem]-1] +=
 				dense.xIonDense[nelem][dense.IonHigh[nelem]];
 			dense.xIonDense[nelem][dense.IonHigh[nelem]] = 0.;
 			thermal.setHeating(nelem,dense.IonHigh[nelem]-1,0.);
@@ -396,7 +396,7 @@ void ion_trim(
 	if( lgHi_Up_enable )
 	{
 		realnum abundold = 0;
-		if( nzone>2 ) 
+		if( nzone>2 )
 			abundold = struc.xIonDense[nzone-3][nelem][dense.IonHigh[nelem]]/
 			SDIV( struc.gas_phase[nzone-3][nelem]);
 		realnum abundnew = dense.xIonDense[nelem][dense.IonHigh[nelem]]/dense.gas_phase[nelem];
@@ -414,7 +414,7 @@ void ion_trim(
 			lgHi_Up = true;
 			/* set abundance to almost zero so that sanity check elsewhere will be ok */
 			dense.xIonDense[nelem][dense.IonHigh[nelem]] = (dense.density_low_limit*10.);
-			dense.xIonDense[nelem][dense.IonHigh[nelem]-1] -= 
+			dense.xIonDense[nelem][dense.IonHigh[nelem]-1] -=
 				dense.xIonDense[nelem][dense.IonHigh[nelem]];
 			long int ipISO = nelem - dense.IonHigh[nelem];
 			if (ipISO >= 0 && ipISO < NISO)
@@ -434,7 +434,7 @@ void ion_trim(
 		lgLo_Down = true;
 		/* >>chng 01 aug 02, set this to zero so that sanity check elsewhere will be ok */
 		dense.xIonDense[nelem][dense.IonLow[nelem]] = (realnum)dense.density_low_limit;
-		dense.xIonDense[nelem][dense.IonLow[nelem]+1] -= 
+		dense.xIonDense[nelem][dense.IonLow[nelem]+1] -=
 			dense.xIonDense[nelem][dense.IonLow[nelem]];
 		long int ipISO = nelem - dense.IonLow[nelem];
 		if (ipISO >= 0 && ipISO < NISO)
@@ -443,11 +443,11 @@ void ion_trim(
 
 	/* raise lowest stage of ionization, but only if we are near illuminated face of cloud*/
 	else if( ionbal.lgTrimloOn && nzone < 10 &&
-		(dense.xIonDense[nelem][dense.IonLow[nelem]]/dense.gas_phase[nelem] <= (realnum)trimlo) && 
+		(dense.xIonDense[nelem][dense.IonLow[nelem]]/dense.gas_phase[nelem] <= (realnum)trimlo) &&
 		(dense.IonLow[nelem] < (dense.IonHigh[nelem] - 2) ) )
 	{
 		/* raise lowest level of ionization */
-		dense.xIonDense[nelem][dense.IonLow[nelem]+1] += 
+		dense.xIonDense[nelem][dense.IonLow[nelem]+1] +=
 			dense.xIonDense[nelem][dense.IonLow[nelem]];
 		dense.xIonDense[nelem][dense.IonLow[nelem]] = 0.;
 		/* no minus one in below since this is low bound, already bounds at atom */
@@ -463,19 +463,19 @@ void ion_trim(
 		lgLo_Up = true;
 	}
 	/* test on zero */
-	else if( ionbal.lgTrimloOn && (dense.xIonDense[nelem][dense.IonLow[nelem]] < dense.density_low_limit) && 
+	else if( ionbal.lgTrimloOn && (dense.xIonDense[nelem][dense.IonLow[nelem]] < dense.density_low_limit) &&
 		/*>>chng 06 may 24, from IonLow < IonHigh to <IonHigh-1 because
 		 * old test would allow low to be raised too high, which then
 		 * leads to insanity */
 		(dense.IonLow[nelem] < dense.IonHigh[nelem]-1) )
 	{
-		while(dense.xIonDense[nelem][dense.IonLow[nelem]] < dense.density_low_limit && 
+		while(dense.xIonDense[nelem][dense.IonLow[nelem]] < dense.density_low_limit &&
 			/* >>chng 07 feb 27 from < IonHigh to < IonHigh-1 to prevent raising
 			 * low to high */
 			(dense.IonLow[nelem] < dense.IonHigh[nelem]-1) )
 		{
 			/* raise lowest level of ionization */
-			dense.xIonDense[nelem][dense.IonLow[nelem]+1] += 
+			dense.xIonDense[nelem][dense.IonLow[nelem]+1] +=
 				dense.xIonDense[nelem][dense.IonLow[nelem]];
 			dense.xIonDense[nelem][dense.IonLow[nelem]] = 0.;
 			/* no minus one in below since this is low bound, already bounds at atom */
@@ -497,7 +497,7 @@ void ion_trim(
 
 	/* these are standard bounds checks that appear throughout this routine
 	 * dense.xIonDense[IonLow] is first one with positive abundances
-	 * 
+	 *
 	 * in case where lower ionization stage was just lowered the abundance
 	 * was set to dense.density_low_limit so test must be < dense.density_low_limit */
 	ASSERT( dense.IonLow[nelem] <= 1 ||
@@ -522,25 +522,25 @@ void ion_trim(
 				if(  lgHi_Down )
 				{
 					fprintf(ioQQQ,"high dn %li to %li",
-						ion_hi_save , 
+						ion_hi_save ,
 						dense.IonHigh[nelem] );
 				}
 				if( lgHi_Up )
 				{
 					fprintf(ioQQQ,"high up %li to %li",
-						ion_hi_save , 
+						ion_hi_save ,
 						dense.IonHigh[nelem] );
 				}
 				if( lgLo_Up )
 				{
 					fprintf(ioQQQ,"low up %li to %li",
-						ion_lo_save , 
+						ion_lo_save ,
 						dense.IonLow[nelem] );
 				}
 				if( lgLo_Down )
 				{
 					fprintf(ioQQQ,"low dn %li to %li",
-						ion_lo_save , 
+						ion_lo_save ,
 						dense.IonLow[nelem] );
 				}
 				fprintf(ioQQQ,"\n" );
@@ -571,7 +571,7 @@ void ion_trim(
 		}
 	}
 
-	/* asserts that that densities of ion stages that are now turned 
+	/* asserts that that densities of ion stages that are now turned
 	 * off are zero */
 	for( ion=0; ion<dense.IonLow[nelem]; ++ion )
 	{
@@ -611,7 +611,7 @@ void ion_trim2(
 	long int ion;
 	realnum trimhi , trimlo, trimcharge;
 	long int const minstates = 3;
-	
+
 	/* this is debugging code that turns on print after certain number of calls */
 	/*realnum xlimit = SMALLFLOAT *10.;*/
 	/*static int ncall=0;
@@ -644,7 +644,7 @@ void ion_trim2(
 		trimlo = (realnum)ionbal.trimlo;
 	}
 
-	/* helium is special case since abundance is so high, and He+ CT with 
+	/* helium is special case since abundance is so high, and He+ CT with
 	 * CO is the dominant CO destruction process in molecular regions */
 	if( nelem == ipHELIUM )
 	{
@@ -662,22 +662,22 @@ void ion_trim2(
 			if( conv.lgSearch )
 			{
 				/* during search phase we may be quite far from solution, in the
-				 * case of a PDR sim the electron density may be vastly higher 
+				 * case of a PDR sim the electron density may be vastly higher
 				 * than it will be with stable solution.  He++ can be very important
 				 * for the chemistry and we want to consider it.  Make the
 				 * threshold for ignoring He++ much higher than normal to prevent
 				 * a premature removal of the ion */
-				trimhi = MIN2( trimhi , 1e-17f ); 
+				trimhi = MIN2( trimhi , 1e-17f );
 			}
 			else
 			{
 				/* similar smaller upper limit for ion*/
-				trimhi = MIN2( trimhi , 1e-12f ); 
+				trimhi = MIN2( trimhi , 1e-12f );
 			}
 		}
 	}
 
-	/* logic for PDRs, for elements included in chemistry, need stable solutions, 
+	/* logic for PDRs, for elements included in chemistry, need stable solutions,
 	 * keep 3 ion stages in most cases - added by NA to do HII/PDR sims */
 	if( !mole_global.lgNoMole )
 	{
@@ -710,25 +710,25 @@ void ion_trim2(
 	double threshextend = 1.0, threshkeep = 0.125;
 	double itrim =  ( dense.IonHigh[nelem] > oldIonRange[1] ) ? threshextend : threshkeep;
 	/* trim down high stages that have too small an abundance */
-	if ( ionbal.lgTrimhiOn && 
+	if ( ionbal.lgTrimhiOn &&
 	     dense.IonHigh[nelem] > dense.IonLow[nelem] )
 	{
 		while (
 			( ( dense.xIonDense[nelem][dense.IonHigh[nelem]]/dense.gas_phase[nelem] <= trimhi*itrim &&
 			    dense.xIonDense[nelem][dense.IonHigh[nelem]] <= trimcharge*dense.EdenTrue*itrim ) ||
-			  dense.xIonDense[nelem][dense.IonHigh[nelem]] <= dense.density_low_limit*itrim )				 
+			  dense.xIonDense[nelem][dense.IonHigh[nelem]] <= dense.density_low_limit*itrim )				
 			)
 		{
 			if ( dense.IonHigh[nelem] <= dense.IonLow[nelem] + minstates-1 )
 				break;
 			itrim = threshkeep;
-			dense.xIonDense[nelem][dense.IonHigh[nelem]-1] += 
+			dense.xIonDense[nelem][dense.IonHigh[nelem]-1] +=
 				dense.xIonDense[nelem][dense.IonHigh[nelem]];
 			dense.xIonDense[nelem][dense.IonHigh[nelem]] = 0.;
-			
+
 			if( dynamics.lgAdvection || dynamics.lgTimeDependentStatic )
 			{
-				dynamics.Source[nelem][dense.IonHigh[nelem]-1] += 
+				dynamics.Source[nelem][dense.IonHigh[nelem]-1] +=
 					dynamics.Source[nelem][dense.IonHigh[nelem]];
 				dynamics.Source[nelem][dense.IonHigh[nelem]] = 0.;
 			}
@@ -752,18 +752,18 @@ void ion_trim2(
 	/* raise lowest stage of ionization, but only if we are near illuminated face of cloud*/
 	if ( ionbal.lgTrimloOn )
 	{
-		while( (dense.xIonDense[nelem][dense.IonLow[nelem]]/dense.gas_phase[nelem] <= (realnum)trimlo*itrim) && 
+		while( (dense.xIonDense[nelem][dense.IonLow[nelem]]/dense.gas_phase[nelem] <= (realnum)trimlo*itrim) &&
 		       (dense.IonLow[nelem] < (dense.IonHigh[nelem] - (minstates - 1)) ) )
 		{
 			itrim = threshkeep;
 			/* raise lowest level of ionization */
-			dense.xIonDense[nelem][dense.IonLow[nelem]+1] += 
+			dense.xIonDense[nelem][dense.IonLow[nelem]+1] +=
 				dense.xIonDense[nelem][dense.IonLow[nelem]];
 			dense.xIonDense[nelem][dense.IonLow[nelem]] = 0.;
 
 			if( dynamics.lgAdvection || dynamics.lgTimeDependentStatic )
 			{
-				dynamics.Source[nelem][dense.IonLow[nelem]+1] += 
+				dynamics.Source[nelem][dense.IonLow[nelem]+1] +=
 					dynamics.Source[nelem][dense.IonLow[nelem]];
 				dynamics.Source[nelem][dense.IonLow[nelem]] = 0.;
 			}
@@ -786,7 +786,7 @@ void ion_trim2(
 
 	/* these are standard bounds checks that appear throughout this routine
 	 * dense.xIonDense[IonLow] is first one with positive abundances
-	 * 
+	 *
 	 * in case where lower ionization stage was just lowered the abundance
 	 * was set to dense.density_low_limit so test must be < dense.density_low_limit */
 	ASSERT( dense.IonLow[nelem] <= 1 ||
@@ -803,13 +803,13 @@ void ion_trim2(
 				if(  lgHi_Down )
 				{
 					fprintf(ioQQQ,"high dn %li to %li",
-						ion_hi_save , 
+						ion_hi_save ,
 						dense.IonHigh[nelem] );
 				}
 				if( lgLo_Up )
 				{
 					fprintf(ioQQQ,"low up %li to %li",
-						ion_lo_save , 
+						ion_lo_save ,
 						dense.IonLow[nelem] );
 				}
 				fprintf(ioQQQ,"\n" );
@@ -836,7 +836,7 @@ void ion_trim2(
 		}
 	}
 
-	/* asserts that that densities of ion stages that are now turned 
+	/* asserts that that densities of ion stages that are now turned
 	 * off are zero */
 	for( ion=0; ion<dense.IonLow[nelem]; ++ion )
 	{
@@ -862,7 +862,7 @@ void ion_trim2(
 void ion_widen(long nelem)
 {
 	DEBUG_ENTRY( "ion_widen()" );
-	if ( dense.lgSetIoniz[nelem] || 
+	if ( dense.lgSetIoniz[nelem] ||
 		 ( dense.IonLow[nelem] == 0 && dense.IonHigh[nelem] == nelem+1 ) )
 	{
 		return;
@@ -916,7 +916,7 @@ void ion_trim_validate(long nelem, bool lgIonizTrimCalled)
 	{
 		/* >>chng 02 feb 06, had been > o., chng to > SMALLFLOAT to
 		 * trip over VERY small floats that failed on alphas, but not 386
-		 * 
+		 *
 		 * in case where lower ionization stage was just lowered or
 		 * trimmed down the abundance
 		 * was set to SMALLFLOAT so test must be < SMALLFLOAT */
@@ -925,13 +925,13 @@ void ion_trim_validate(long nelem, bool lgIonizTrimCalled)
 		 * have extreme but non-zero abundances far from the ionization peak for
 		 * element with lots of electrons.  These will go away once the model
 		 * becomes stable */
-		/* >>chng 03 dec 01, add check on whether ion trim was called 
+		/* >>chng 03 dec 01, add check on whether ion trim was called
 		 * conserve.in threw assert when iontrim not called and abund grew small */
 		ASSERT( conv.lgSearch || !lgIonizTrimCalled ||
-				  /* this can happen if all C is in the form of CO -- 
+				  /* this can happen if all C is in the form of CO --
 					  generalize test to being that at least one ion must survive */
 				  dense.IonLow[nelem] == dense.IonHigh[nelem] ||
-				  dense.xIonDense[nelem][ion] >= SMALLFLOAT || 
+				  dense.xIonDense[nelem][ion] >= SMALLFLOAT ||
 				  dense.xIonDense[nelem][ion]/dense.gas_phase[nelem] >= SMALLFLOAT );
 	}
 	for( long ion=dense.IonHigh[nelem]+1; ion<=nelem+1; ++ion )

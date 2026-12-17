@@ -1,7 +1,7 @@
 /* This file is part of Cloudy and is copyright (C)1978-2025 by Gary J. Ferland and
  * others.  For conditions of distribution and use see copyright notice in license.txt */
-/*radius_first derive thickness of first zone, called after conditions in first zone 
- * are established, sets 
+/*radius_first derive thickness of first zone, called after conditions in first zone
+ * are established, sets
 radius.drad_x_fillfac
 radius.drad
  */
@@ -42,18 +42,18 @@ void radius_first(void)
 		string whatToSay;
 	} drValues[NUM_DR_TYPES];
 
-	double accel, 
-	  BigOpacity, 
-	  dr912, 
+	double accel,
+	  BigOpacity,
+	  dr912,
 	  drH2 ,
 	  drContPres ,
 	  drOpacity ,
 	  drStromgren, /* used for Stromgren length */
-	  drTabDen, 
-	  dradf, 
-	  drcol, 
+	  drTabDen,
+	  dradf,
+	  drcol,
 	  dr_time_dep,
-	  drthrm, 
+	  drthrm,
 	  winddr;
 	static double drad_last_iteration=-1.;
 
@@ -61,7 +61,7 @@ void radius_first(void)
 
 	/***********************************************************************
 	 *
-	 * wind model, use acceleration length                          
+	 * wind model, use acceleration length
 	 *
 	 ***********************************************************************/
 
@@ -101,7 +101,7 @@ void radius_first(void)
 
 	/***********************************************************************
 	 *
-	 * key off of column density; total, neutral, or ionized                          
+	 * key off of column density; total, neutral, or ionized
 	 *
 	 ***********************************************************************/
 
@@ -136,7 +136,7 @@ void radius_first(void)
 
 	/***********************************************************************
 	 *
-	 * key off of density or abundance fluctuations, must be small part of wavelength                          
+	 * key off of density or abundance fluctuations, must be small part of wavelength
 	 *
 	 ***********************************************************************/
 
@@ -219,7 +219,7 @@ void radius_first(void)
 	/* BigOpacity may be zero on very first call */
 
 	/* drChange set with set didz command, is only number set with this command,
-	 * default in zerologic is 0.15 
+	 * default in zerologic is 0.15
 	 * set drad to small part of*/
 	drOpacity = safe_div((radius.drChange/100.),BigOpacity*geometry.FillFac,
 								1e30);
@@ -238,7 +238,7 @@ void radius_first(void)
 	/***********************************************************************
 	 *
 	 * make sure we resolve initial structure in dense_tabden command
-	 * if interpolated table we need to make sure that we resolve the 
+	 * if interpolated table we need to make sure that we resolve the
 	 * initial changes in the structure
 	 *
 	 ***********************************************************************/
@@ -254,7 +254,7 @@ void radius_first(void)
 			// if thickness is sufficient, stop probing
 			if( drTabDen*2.0 >= iterations.StopThickness[0]  )
 				break;
-			
+
 			// stop at the end of the table, serves both depth/radius cases
 			double logprobe = log10(dense.DLW.lgDepth ? drTabDen : radius.Radius + drTabDen);
 			if( logprobe >= dense.DLW.dist.back() )
@@ -280,7 +280,7 @@ void radius_first(void)
 	 * pdr's had big jump in conditions from
 	 * first to second zon even when most H in H2
 	change = 0.1; */
-	/* >>chng 04 apr 18, change from 0.1 to 0.001, inital zones too large in 
+	/* >>chng 04 apr 18, change from 0.1 to 0.001, inital zones too large in
 	 * leiden test case f1 */
 	double change = 0.001;
 
@@ -291,18 +291,18 @@ void radius_first(void)
 		{
 			/* changes in H2 heating caused by changes in solomon rate
 			 * would drive temperature failures */
-			/* >>chng 04 apr 18, change from 0.001 to 0.0001, inital zones too large in 
+			/* >>chng 04 apr 18, change from 0.001 to 0.0001, inital zones too large in
 			 * leiden test case f1 */
 			change = 0.0001;
 		}
 		else
 		{
-			/* >>chng 04 apr 18, change from 0.01 to 0.001, inital zones too large in 
+			/* >>chng 04 apr 18, change from 0.01 to 0.001, inital zones too large in
 			 * leiden test case f1 */
 			change = 0.001;
 		}
 	}
-	drH2 = change / SDIV( 
+	drH2 = change / SDIV(
 		hmi.H2_total * geometry.FillFac * hmi.H2Opacity );
 
 	/* >>chng 06 feb 01, very high U ulirg models had dramatic increase in
@@ -314,7 +314,7 @@ void radius_first(void)
 		/* radiative acceleration was evaluated in PressureTotal */
 		drContPres = 0.;
 		if( wind.AccelTotalOutward > 0. || wind.AccelTotalOutward < 0. )
-			drContPres = 0.05 * pressure.PresTotlCurr / 
+			drContPres = 0.05 * pressure.PresTotlCurr /
 				fabs((double)wind.AccelTotalOutward*dense.xMassDensity*geometry.FillFac*geometry.DirectionalCosin);
 	}
 	else if( !wind.lgStatic() )
@@ -432,7 +432,7 @@ void radius_first(void)
 	if( radius.lgDrMnOn )
 	{
 		/* >>chng 05 mar 05, drMinimum is now drad * hden, to make propro to optical depth
-		 * avoid false trigger across thermal fronts 
+		 * avoid false trigger across thermal fronts
 		 * add * dense.gas_phase */
 		/* NB - drMinimum not used in code - delete? */
 		radius.drMinimum = (realnum)(radius.drad * dense.gas_phase[ipHYDROGEN]/1e7);
@@ -447,7 +447,7 @@ void radius_first(void)
 	if( radius.lgSMinON )
 	{
 		/* >>chng 05 mar 05, drMinimum is now drad * hden, to make propro to optical depth
-		 * avoid false trigger across thermal fronts 
+		 * avoid false trigger across thermal fronts
 		 * add * dense.gas_phase */
 		/* NB - drMinimum not used in code - delete? */
 		radius.drMinimum = MIN2(radius.drMinimum * dense.gas_phase[ipHYDROGEN],
@@ -456,17 +456,17 @@ void radius_first(void)
 
 	if( trace.lgTrace )
 	{
-		fprintf( ioQQQ, 
-			" radius_first called, finds dr=%13.5e drMinimum=%12.3e sdrmin=%10.2e sdrmax=%10.2e\n", 
+		fprintf( ioQQQ,
+			" radius_first called, finds dr=%13.5e drMinimum=%12.3e sdrmin=%10.2e sdrmax=%10.2e\n",
 			 radius.drad, radius.drMinimum/ dense.gas_phase[ipHYDROGEN],
 			 rfacmin*radius.sdrmin, rfacmax*radius.sdrmax );
 	}
 
 	if( radius.drad < SMALLFLOAT*1.1 )
 	{
-		fprintf( ioQQQ, 
+		fprintf( ioQQQ,
 			" PROBLEM radius_first detected likely insanity, found dr=%13.5e \n", radius.drad);
-		fprintf( ioQQQ, 
+		fprintf( ioQQQ,
 			" radius_first: calculation continuing but crash is likely. \n");
 		/* this sets flag that insanity has occurred */
 		TotalInsanity();
@@ -501,20 +501,20 @@ void radius_first(void)
 
 		if( radius.lgDR2Big )
 		{
-			fprintf( save.ipDRout, 
+			fprintf( save.ipDRout,
 				"radius_first keys from radius.sdrmin\n");
 
 		}
 		else if( fp_equal( radius.drad, rfacmax*radius.sdrmax ) )
 		{
 
-			fprintf( save.ipDRout, 
+			fprintf( save.ipDRout,
 				"radius_first keys from radius.sdrmax\n");
 		}
 		else
 		{
 			ASSERT( indexOfSmallest < NUM_DR_TYPES - 1 );
-			fprintf( save.ipDRout, "radius_first keys from %s\n", 
+			fprintf( save.ipDRout, "radius_first keys from %s\n",
 						drValues[indexOfSmallest].whatToSay.c_str());
 		}
 
@@ -523,78 +523,78 @@ void radius_first(void)
 #if	0
 		if( fp_equal( radius.drad, drOpacity ) )
 		{
-			fprintf( save.ipDRout, 
-				"radius_first keys from drOpacity, opac was %.2e at %.2e Ryd\n", 
+			fprintf( save.ipDRout,
+				"radius_first keys from drOpacity, opac was %.2e at %.2e Ryd\n",
 			   BigOpacity , BigOpacityAnu );
 		}
 		else if( fp_equal( radius.drad, radius.Radius/20. ) )
 		{
-			fprintf( save.ipDRout, 
+			fprintf( save.ipDRout,
 				"radius_first keys from radius.Radius\n" );
 		}
 		else if( fp_equal( radius.drad, drStromgren ) )
 		{
-			fprintf( save.ipDRout, 
+			fprintf( save.ipDRout,
 				"radius_first keys from drStromgren\n");
 		}
 		else if( fp_equal( radius.drad, dr_time_dep ) )
 		{
-			fprintf( save.ipDRout, 
+			fprintf( save.ipDRout,
 				"radius_first keys from time dependent\n");
 		}
 		else if( fp_equal( radius.drad, iterations.StopThickness[iteration-1]/10. ) )
 		{
-			fprintf( save.ipDRout, 
+			fprintf( save.ipDRout,
 				"radius_first keys from iterations.StopThickness[iteration-1]\n");
 		}
 		else if( fp_equal( radius.drad, drcol ) )
 		{
-			fprintf( save.ipDRout, 
+			fprintf( save.ipDRout,
 				"radius_first keys from drcol\n");
 		}
 		else if( fp_equal( radius.drad, rfacmin*radius.sdrmin ) )
 		{
-			fprintf( save.ipDRout, 
+			fprintf( save.ipDRout,
 				"radius_first keys from radius.sdrmin\n");
 		}
 		else if( fp_equal( radius.drad, dr912 ) )
 		{
-			fprintf( save.ipDRout, 
+			fprintf( save.ipDRout,
 				"radius_first keys from dr912\n");
 		}
 		else if( fp_equal( radius.drad, rfacmax*radius.sdrmax ) )
 		{
-			fprintf( save.ipDRout, 
+			fprintf( save.ipDRout,
 				"radius_first keys from radius.sdrmax\n");
 		}
 		else if( fp_equal( radius.drad, drthrm ) )
 		{
-			fprintf( save.ipDRout, 
+			fprintf( save.ipDRout,
 				"radius_first keys from drthrm\n");
 		}
 		else if( fp_equal( radius.drad, winddr ) )
 		{
-			fprintf( save.ipDRout, 
+			fprintf( save.ipDRout,
 				"radius_first keys from winddr\n");
 		}
 		else if( fp_equal( radius.drad, drH2 ) )
 		{
-			fprintf( save.ipDRout, 
+			fprintf( save.ipDRout,
 				"radius_first keys from H2 lyman lines\n");
 		}
 		else if( fp_equal( radius.drad, dradf ) )
 		{
-			fprintf( save.ipDRout, 
+			fprintf( save.ipDRout,
 				"radius_first keys from dradf\n");
 		}
 		else if( fp_equal( radius.drad, drTabDen ) )
 		{
-			fprintf( save.ipDRout, 
+			fprintf( save.ipDRout,
 				"radius_first keys from drTabDen\n");
 		}
 		else if( fp_equal( radius.drad, drContPres ) )
 		{
-			fprintf( save.ipDRout, 
+			fprintf( save.ipDRout,
 				"radius_first keys from radiative acceleration across zone\n");
 		}
 		else

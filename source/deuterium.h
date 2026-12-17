@@ -23,7 +23,7 @@ public:
 	double xIonDense[2];
 	realnum fractionation;
 private:
-	/** xMolecules density locked in molecules, 
+	/** xMolecules density locked in molecules,
 	 * this is included in gas_phase */
 	realnum m_xMolecules;
 public:

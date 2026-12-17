@@ -42,10 +42,10 @@ void t_dense::zero()
 	// work are not yet defined
 	dense.eden = 1.;
 
-	dense.xMassTotal = 0.;	
+	dense.xMassTotal = 0.;
 	dense.xNucleiTotal = 1.;
 	/* WJH */
-	dense.xMassDensity0 = -1.0f; 
+	dense.xMassDensity0 = -1.0f;
 
 	/* this is a scale factor that changes the n(H0)*1.7e-4 that is added to the
 	* electron density to account for collisions with atomic H.  it is an order of
@@ -69,10 +69,10 @@ void ScaleAllDensities(realnum factor)
 	}
 
 	EdenChange( dense.eden * factor );
-	
+
 	if( trace.lgTrace && trace.lgNeBug )
 	{
-		fprintf( ioQQQ, " EDEN change PressureChange from to %10.3e %10.3e %10.3e\n", 
+		fprintf( ioQQQ, " EDEN change PressureChange from to %10.3e %10.3e %10.3e\n",
 					edensave, dense.eden, edensave/dense.eden );
 	}
 
@@ -107,7 +107,7 @@ void ScaleIonDensities( const long nelem, const realnum factor )
 		if (nelem-ion >= 0 && nelem-ion < NISO)
 			iso_renorm(nelem, nelem-ion, renorm);
 	}
-	
+
 	if( nelem==ipHYDROGEN && deut.lgElmtOn )
 		ScaleIonDensitiesDeuterium( factor );
 
@@ -135,7 +135,7 @@ bool lgElemsConserved (void)
 	for( ChemNuclideList::iterator nuc = nuclide_list.begin(); nuc != nuclide_list.end(); ++nuc)
 	{
 		long nelem = (*nuc)->el()->Z-1;
-		
+
 		double sum_monatomic = 0.;
 		realnum sum_molecules = 0.f;
 		realnum sum_gas_phase = 0.f;
@@ -163,7 +163,7 @@ bool lgElemsConserved (void)
 			continue;
 
 
-		if( sum_monatomic + sum_molecules <= SMALLFLOAT && 
+		if( sum_monatomic + sum_molecules <= SMALLFLOAT &&
 			sum_gas_phase > SMALLFLOAT)
 		{
 			fprintf(ioQQQ,"PROBLEM non-conservation of nuclei %s\tions %g moles %g error %g of %g\n",
@@ -179,7 +179,7 @@ bool lgElemsConserved (void)
 		/** \todo	2	this assert is not passed if error made much smaller.  This
 		 * error should be related to a check on convergence of the molecular
 		 * networks and their sum rules, with a criteria used here and there */
-		if( fabs( sum_monatomic + sum_molecules - sum_gas_phase ) > 
+		if( fabs( sum_monatomic + sum_molecules - sum_gas_phase ) >
 			conv.GasPhaseAbundErrorAllowed * sum_gas_phase )
 		{
 			fprintf(ioQQQ,"PROBLEM non-conservation of nuclei %s\t nzone %li atoms %.12e moles %.12e sum %.12e tot gas %.12e rel err %.3e\n",
@@ -195,10 +195,10 @@ bool lgElemsConserved (void)
 			fprintf(ioQQQ," Temperature %.2e H density %.2e zone %ld \n", phycon.te, dense.gas_phase[ipHYDROGEN], nzone);
 			lgOK=false;
 		}
-		
+
 		if( 0 )
 		{
-			// print reactions involving the neutral 
+			// print reactions involving the neutral
 			mole_print_species_reactions( findspecies( elementnames.chElementSym[nelem] ) );
 		}
 	}
@@ -208,8 +208,8 @@ bool lgElemsConserved (void)
 
 void lgStatesConserved ( long nelem, long ionStage, qList states, long numStates, realnum err_tol, long loop_ion )
 {
-	if( 0 && conv.lgConvIoniz() && 
-		dense.lgElmtOn[nelem] && 
+	if( 0 && conv.lgConvIoniz() &&
+		dense.lgElmtOn[nelem] &&
 		dense.xIonDense[nelem][ionStage]/dense.eden > conv.EdenErrorAllowed/10. &&
 		dense.xIonDense[nelem][ionStage] > SMALLFLOAT )
 	{
@@ -224,11 +224,11 @@ void lgStatesConserved ( long nelem, long ionStage, qList states, long numStates
 
 		//fprintf(ioQQQ,"Iso consistency error %ld %ld %g\n",nelem,ionStage,rel_err);
 
-		if( rel_err > err_tol ) 
+		if( rel_err > err_tol )
 		{
 			/* we'll set the flag for non-convergence, but don't bother complaining in printout for first sweeps */
 			if( 0 && nzone > 0 && loop_ion > 0 )
-			{	
+			{
 				fprintf(ioQQQ,"PROBLEM Inconsistent states/stage pops nzone %3ld loop_ion %2ld nelem %2ld ion %2ld states = %e stage = %e error = %e\n",
 					nzone,
 					loop_ion,
@@ -267,7 +267,7 @@ void SumDensities( void )
 	 * Atoms and ions were counted above.  Do not include ices, solids
 	 * on grains */
 	den_mole = total_molecules_gasphase();
-	
+
 	/* total number of atoms, ions, and molecules in gas phase per unit vol */
 	dense.xNucleiTotal = den_mole + DenseAtomsIons;
 	if( dense.xNucleiTotal > BIGFLOAT )
@@ -283,7 +283,7 @@ void SumDensities( void )
 	/* particle density that enters into the pressure includes electrons
 	 * cm-3 */
 	dense.pden = (realnum)(dense.eden + dense.xNucleiTotal);
-        
+
 	/* dense.wmole is molecular weight, AtomicMassUnit per particle */
 	dense.wmole = 0.;
 	for( long i=0; i < LIMELM; i++ )
@@ -293,18 +293,18 @@ void SumDensities( void )
         /* dense.wmole is now molecular weight, AtomicMassUnit per particle */
         dense.wmole /= dense.pden;
         ASSERT( dense.wmole > 0. && dense.pden > 0. );
-        
+
         /* xMassDensity is density in grams per cc */
         /** \todo       2       - should this include mass in grains? */
         /** \todo       2       - should this include mass in grain mantle ice deposits? */
         dense.xMassDensity = (realnum)(dense.wmole*ATOMIC_MASS_UNIT*dense.pden);
-        
-        /*>>chng 04 may 25, introduce following test on xMassDensity0 
-         * WJH 21 may 04, this is the mass density that corresponds to the hden 
-         * specified in the init file. It is used to calculate the mass flux in the 
+
+        /*>>chng 04 may 25, introduce following test on xMassDensity0
+         * WJH 21 may 04, this is the mass density that corresponds to the hden
+         * specified in the init file. It is used to calculate the mass flux in the
          * dynamics models. It may not necessarily be the same as struc.DenMass[0],
          * since the pressure solver may have jumped to a different density at the
-         * illuminated face from that specified.*/   
+         * illuminated face from that specified.*/
         if( dense.xMassDensity0 < 0.0 )
                  dense.xMassDensity0 = dense.xMassDensity;
 
@@ -317,9 +317,9 @@ namespace {
 	 * 2. Refreshes cached molecular totals via dense.updateXMolecules()
 	 * 3. Ionic species take the remainder, being scaled for conservation purposes
 	 *
-	 * Anything calling RebalanceAbundances mustn't first modify xIonDense 
+	 * Anything calling RebalanceAbundances mustn't first modify xIonDense
 	 **/
-	void RebalanceAbundances( const double abund_ratio[] ) 
+	void RebalanceAbundances( const double abund_ratio[] )
 	{
 		DEBUG_ENTRY( "RebalanceAbundances()" );
 
@@ -348,14 +348,14 @@ namespace {
 			for( const auto& entry : nuclides )
 				factor = MIN2(factor, abund_ratio[entry.first->el()->Z-1]);
 
-			if( factor != 1.0 )  // abund_ratio should be precisely == 1.0 for an unchanged element 
+			if( factor != 1.0 )  // abund_ratio should be precisely == 1.0 for an unchanged element
 			{
 				mole.species[i].den *= factor;
 				for( const auto& atom : nuclides )
 					lgModified[atom.first->el()->Z-1] = true;
 			}
 		}
-		
+
 		mole.set_isotope_abundances();
 		dense.updateXMolecules();
 		deut.updateXMolecules();
@@ -364,7 +364,7 @@ namespace {
 		{
 			if( !lgModified[nelem] || !dense.lgElmtOn[nelem] )
 				continue;
-			
+
 			double ion_new = dense.gas_phase[nelem] - dense.xMolecules(nelem);
 			double ion_old = 0.0;
 
@@ -411,8 +411,8 @@ bool AbundChange( )
 	 * the values we set here to a correct solution of the state of the gas.
 	 *
 	 * The routine here will probably lead to material being dumped into the ionic species,
-	 * but this should slosh back at the next molecular network solve. The current procedure is 
-	 * at least a) conservative; b) consistent with the pure-ion case. */	
+	 * but this should slosh back at the next molecular network solve. The current procedure is
+	 * at least a) conservative; b) consistent with the pure-ion case. */
 
 	/* this will be set true if density or abundances change in this zone */
 	bool lgChange = false;
@@ -486,7 +486,7 @@ bool AbundChange( )
 	{
 		ASSERT(!dynamics.lgAdvection); // Local abundance change doesn't make sense with advective transport
 
-		double abund_ratio[LIMELM];  
+		double abund_ratio[LIMELM];
 		std::fill_n(abund_ratio, LIMELM, 1.0);  // initialise ratios to 1.0, hydrogen + helium stay 1.0
 
 		/* Li on up is affect by abundance variations */

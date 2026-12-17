@@ -41,14 +41,14 @@ void SetDeuteriumIonization( const double &xNeutral, const double &xIonized )
 
 	double neut = total * xNeutral/( xNeutral + xIonized );
 	double ionz = total * xIonized/( xNeutral + xIonized );
-	
+
 	deut.xIonDense[0] = neut;
 	deut.xIonDense[1] = ionz;
 
 	//if( iteration >= 3 )
 	//	fprintf( ioQQQ, "DEBUGGG SetDeuteriumIonization %li\t%.12e\t%.12e\t%.12e\t%.12e\t%.12e\n",
 	//	nzone, deut.gas_phase, deut.xMolecules(), total, deut.xIonDense[0], deut.xIonDense[1] );
-	
+
 	return;
 }
 
