@@ -35,10 +35,10 @@
 void PrtZone(void)
 {
 	char chField7[32];
-	char chLet, 
+	char chLet,
 	  chQHMark;
-	long int i, 
-	  ishift, 
+	long int i,
+	  ishift,
 	  nelem ,
 	  mol;
 
@@ -91,12 +91,12 @@ void PrtZone(void)
 
 		if( trace.nTrConvg )
 		{
-			fprintf( ioQQQ, " H:%.2e %.2e 2H2/H: %.2e He: %.2e %.2e %.2e\n", 
-			  dense.xIonDense[ipHYDROGEN][0]/dense.gas_phase[ipHYDROGEN], 
-			  dense.xIonDense[ipHYDROGEN][1]/dense.gas_phase[ipHYDROGEN], 
+			fprintf( ioQQQ, " H:%.2e %.2e 2H2/H: %.2e He: %.2e %.2e %.2e\n",
+			  dense.xIonDense[ipHYDROGEN][0]/dense.gas_phase[ipHYDROGEN],
+			  dense.xIonDense[ipHYDROGEN][1]/dense.gas_phase[ipHYDROGEN],
 			  2.*hmi.H2_total/dense.gas_phase[ipHYDROGEN],
-			  dense.xIonDense[ipHELIUM][0]/SDIV(dense.gas_phase[ipHELIUM]), 
-			  dense.xIonDense[ipHELIUM][1]/SDIV(dense.gas_phase[ipHELIUM]), 
+			  dense.xIonDense[ipHELIUM][0]/SDIV(dense.gas_phase[ipHELIUM]),
+			  dense.xIonDense[ipHELIUM][1]/SDIV(dense.gas_phase[ipHELIUM]),
 			  dense.xIonDense[ipHELIUM][2]/SDIV(dense.gas_phase[ipHELIUM])
 			  );
 		}
@@ -104,7 +104,7 @@ void PrtZone(void)
 
 	/* now return if not talking */
 	if( !called.lgTalk && !trace.nTrConvg )
-	{ 
+	{
 		return;
 	}
 
@@ -112,10 +112,16 @@ void PrtZone(void)
 	 * lgAbTaON set true when element table used */
 	if( !dense.lgDenFlucOn || abund.lgAbTaON )
 	{
-		fprintf( ioQQQ, " Abun:" );
 		for( i=0; i < LIMELM; i++ )
 		{
-			fprintf( ioQQQ,PrintEfmt("%8.1e", dense.gas_phase[i] ));
+			if( (i%15) == 0 )
+			{
+				if( i == 0 )
+					fprintf( ioQQQ, " Abundance:" );
+				else
+					fprintf( ioQQQ, "\n           " );
+			}
+			fprintf( ioQQQ,PrintEfmt(" %.1e", dense.gas_phase[i] ));
 		}
 		fprintf( ioQQQ, "\n" );
 	}
@@ -130,13 +136,13 @@ void PrtZone(void)
 			fac = 1.;
 		else
 			fac = wind.AccelTotalOutward;
-		fprintf( ioQQQ, 
+		fprintf( ioQQQ,
 			" Dynamics wind V:%.3e km/s a(grav):%.2e a(tot):%.2e Fr(cont):%6.3f "
 			"Fr(line):%6.3f \n",
 			wind.windv/1e5 ,
 			-wind.AccelGravity,
 			wind.AccelTotalOutward,
-			wind.AccelCont/ fac, 
+			wind.AccelCont/ fac,
 			wind.AccelLine/fac );
 
 		/* print advection information */
@@ -232,7 +238,7 @@ void PrtZone(void)
 		fprintf( ioQQQ,"\n");
 	}
 
-	/* convert energy flux [erg cm-2 s-1] in attenuated incident continuum, 
+	/* convert energy flux [erg cm-2 s-1] in attenuated incident continuum,
 	 * diffuse emission, into equivalent temperature */
 	double TconTot = powpq((rfield.EnergyIncidCont+rfield.EnergyDiffCont)/(4.*STEFAN_BOLTZ),1,4);
 	double Tincid = powpq(rfield.EnergyIncidCont/(4.*STEFAN_BOLTZ),1,4);
@@ -267,7 +273,7 @@ void PrtZone(void)
 		}
 
 		fprintf( ioQQQ, " HeI 2s3S");
-		fprintf(ioQQQ,PrintEfmt("%9.2e", 
+		fprintf(ioQQQ,PrintEfmt("%9.2e",
 			iso_sp[ipHE_LIKE][ipHELIUM].st[ipHe2s3S].Pop()/dense.gas_phase[ipHELIUM] ));
 		fprintf( ioQQQ, " Comp H,C");
 		fprintf(ioQQQ,PrintEfmt("%9.2e", rfield.cmheat ));
@@ -301,7 +307,7 @@ void PrtZone(void)
 		 * 1,12 ffheat:  2,3 he triplets, 1,20 compton */
 		if( prt.lgPrintHeating )
 		{
-			/*fprintf( ioQQQ, "            %10.3e%10.3e    Lines:%10.2e%10.2e  Compton:%10.3e FF Heatig%10.3e\n", 
+			/*fprintf( ioQQQ, "            %10.3e%10.3e    Lines:%10.2e%10.2e  Compton:%10.3e FF Heatig%10.3e\n",
 			  thermal.heating(1,0)/thermal.htot, thermal.heating(1,1)/
 			  thermal.htot, thermal.heating(0,22)/thermal.htot, thermal.heating(1,2)/
 			  thermal.htot, thermal.heating(0,19)/thermal.htot, thermal.heating(0,11)/
@@ -336,7 +342,7 @@ void PrtZone(void)
 			fprintf( ioQQQ, " He tripl" );
 			/* triplet n=2 complex */
 			fprintf(ioQQQ,PrintEfmt("%9.2e", iso_sp[ipHE_LIKE][ipHELIUM].st[ipHe2s3S].Pop()*fac ));
-			fprintf(ioQQQ,PrintEfmt("%9.2e", 
+			fprintf(ioQQQ,PrintEfmt("%9.2e",
 				iso_sp[ipHE_LIKE][ipHELIUM].st[ipHe2p3P0].Pop()*fac+
 				iso_sp[ipHE_LIKE][ipHELIUM].st[ipHe2p3P1].Pop()*fac+
 				iso_sp[ipHE_LIKE][ipHELIUM].st[ipHe2p3P2].Pop()*fac ));
@@ -507,7 +513,7 @@ void PrtZone(void)
 		(*diatom)->H2_Prt_Zone();
 
 	/* Lithium, Beryllium */
-	if( dense.lgElmtOn[ipLITHIUM] || dense.lgElmtOn[ipBERYLLIUM] || 
+	if( dense.lgElmtOn[ipLITHIUM] || dense.lgElmtOn[ipBERYLLIUM] ||
 		(secondaries.csupra[ipHYDROGEN][0]>0.) )
 	{
 		fprintf( ioQQQ, " Lithium      " );
@@ -556,7 +562,7 @@ void PrtZone(void)
 
 		/* option to print heating*/
 		if( prt.lgPrintHeating )
-		{ 
+		{
 			fprintf( ioQQQ, "              " );
 			for( i=0; i < 5; i++ )
 			{
