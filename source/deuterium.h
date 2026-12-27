@@ -23,7 +23,7 @@ public:
 	double xIonDense[2];
 	realnum fractionation;
 private:
-	/** xMolecules density locked in molecules, 
+	/** xMolecules density locked in molecules,
 	 * this is included in gas_phase */
 	realnum m_xMolecules;
 public:
@@ -40,7 +40,7 @@ public:
 	}
 };
 
-void ScaleDensitiesDeuterium( const realnum &factor );
+void ScaleIonDensitiesDeuterium( const realnum &factor );
 void SetDeuteriumFractionation( const realnum &frac );
 void SetGasPhaseDeuterium( const realnum &Hdensity );
 void SetDeuteriumIonization( const double &xNeutral, const double &xIonized );

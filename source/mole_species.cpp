@@ -587,7 +587,7 @@ STATIC molecule *newspecies(
 	exists = (mole_priv::spectab.find(mol->label) != mole_priv::spectab.end());
 	if( exists )
 	{
-		fprintf( ioQQQ,"Warning: duplicate species %s - using first one\n", 
+		fprintf( ioQQQ,"Attention: duplicate species %s - using first one\n", 
 					mol->label.c_str() );
 		return NULL;
 	}
