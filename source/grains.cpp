@@ -123,6 +123,8 @@ STATIC void NewChargeData(long);
 STATIC double GrnStdDpth(long);
 /* iterate grain charge and temperature */
 STATIC void GrainChargeTemp();
+/* iterate grain charge and temperature for a single size bin*/
+STATIC void GrainChargeTemp(long);
 /* GrainCharge computes grain charge */
 STATIC void GrainCharge(size_t,/*@out@*/double*);
 /* grain electron recombination rates for single charge state */
@@ -1347,17 +1349,6 @@ void GrainDrive()
 /* iterate grain charge and temperature */
 STATIC void GrainChargeTemp()
 {
-	long int i,
-	  ion,
-	  ion_to,
-	  nelem,
-	  nz;
-	double GasHeatNet,
-	  oldtemp,
-	  oldTotalEden,
-	  ratio,
-	  ThermRatio;
-
 	DEBUG_ENTRY( "GrainChargeTemp()" );
 
 	if( trace.lgTrace && trace.lgDustBug )
@@ -1365,7 +1356,7 @@ STATIC void GrainChargeTemp()
 		fprintf( ioQQQ, "\n GrainChargeTemp called lgSearch%2c\n\n", TorF(conv.lgSearch) );
 	}
 
-	oldTotalEden = gv.TotalEden;
+	double oldTotalEden = gv.TotalEden;
 
 	/* these will sum heating agents over grain populations */
 	gv.BolFlux = 0.;
@@ -1383,11 +1374,11 @@ STATIC void GrainChargeTemp()
 
 	gv.TotalEden = 0.;
 
-	for( nelem=0; nelem < LIMELM; nelem++ )
+	for( long nelem=0; nelem < LIMELM; nelem++ )
 	{
-		for( ion=0; ion <= nelem+1; ion++ )
+		for( long ion=0; ion <= nelem+1; ion++ )
 		{
-			for( ion_to=0; ion_to <= nelem+1; ion_to++ )
+			for( long ion_to=0; ion_to <= nelem+1; ion_to++ )
 			{
 				gv.GrainChTrRate[nelem][ion][ion_to] = 0.f;
 			}
@@ -1409,310 +1400,12 @@ STATIC void GrainChargeTemp()
 
 	for( size_t nd=0; nd < gv.bin.size(); nd++ )
 	{
-		long relax = ( conv.lgSearch ) ? 5 : 1;
+		GrainChargeTemp(nd);
+	}
 
-		/* >>chng 02 nov 11, added test for the presence of PAHs in the ionized region, PvH */
-		if( gv.bin[nd].matType == MAT_PAH || gv.bin[nd].matType == MAT_PAH2 )
-		{
-			if( dense.xIonDense[ipHYDROGEN][1]/dense.gas_phase[ipHYDROGEN] > 0.50 )
-			{
-				gv.bin[nd].lgPAHsInIonizedRegion = true;
-			}
-		}
-
-		/* >>chng 01 sep 13, dynamically allocate backup store, remove ncell dependence, PvH */
-		/* allocate data inside loop to avoid accidental spillover to next iteration */
-		/* >>chng 04 jan 18, no longer delete and reallocate data inside loop to speed up the code, PvH */
-		NewChargeData(nd);
-
-		if( trace.lgTrace && trace.lgDustBug )
-		{
-			fprintf( ioQQQ, " >>GrainChargeTemp starting grain %s\n",
-					 gv.bin[nd].chDstLab );
-		}
-
-		bool lgTryAnotherIter = true;
-		gv.bin[nd].lgChTdConverged = false;
-		for( long l=0; l < 20*relax && !gv.bin[nd].lgChTdConverged; ++l )
-		{
-			for( nz=0; nz < gv.bin[nd].nChrg; nz++ )
-			{
-				double mul_toler = 0.1;
-				double delta = 2.*TOLER;
-				for( int k=0; k < 3 && delta > TOLER; ++k )
-				{
-					double ChTdBracketLo = 0., ChTdBracketHi = -DBL_MAX;
-
-					/* >>chng 01 nov 29, relax max no. of iterations during initial search */
-					for( i=0; i < relax*CT_LOOP_MAX && delta > TOLER; ++i )
-					{
-						/* solve for charge using previous estimate for grain temp
-						 * grain temp only influences thermionic emissions
-						 * Thermratio is fraction thermionic emissions contribute
-						 * to the total electron loss rate of the grain */
-						GrainCharge(nd,&ThermRatio);
-
-						/* GrainCharge() may change the charge bracket, so this assignment needs to be later */
-						ChargeBin& gptr = gv.bin[nd].chrg(nz);
-
-						string which;
-						long j;
-						double TdBracketLo = 0., TdBracketHi = -DBL_MAX;
-						oldtemp = gptr.tedust;
-
-						/* when thermionic emissions are important, this can destabilize the
-						 * grain charge algorithm since thermionic rates depend critically on
-						 * the grain temperature, which has not been determined accurately yet */
-						if( gv.bin[nd].lgChrgConverged )
-							GrainHeatCor(nd);
-						else
-						{
-							gv.bin[nd].RateUp = 1.e100;
-							gv.bin[nd].RateDn = 1.e100;
-							for( long nz=0; nz < gv.bin[nd].nChrg; nz++ )
-								gv.bin[nd].chrg(nz).GrainHeatCorCS = 0.;
-						}
-
-						ASSERT( gptr.GrainHeatCS > 0. );
-						ASSERT( gptr.tedust >= GRAIN_TMIN && gptr.tedust <= GRAIN_TMAX );
-
-						/* >>chng 04 may 31, in conditions where collisions become an important
-						 * heating/cooling source (e.g. gas that is predominantly heated by cosmic
-						 * rays), the heating rate depends strongly on the assumed dust temperature.
-						 * hence it is necessary to iterate for the dust temperature. PvH */
-						gptr.lgTdustConverged = false;
-						for( j=0; j < relax*T_LOOP_MAX; ++j )
-						{
-							double oldTemp2 = gptr.tedust;
-							double oldHeat2 = gptr.GrainHeatCS;
-							double oldCool = gptr.GasCoolCollCS;
-							double oldThermionic = gptr.GasHeatThermCS;
-
-							/* now solve grain temp using new value for grain potential */
-							GrainTemperature(nd,nz);
-
-							if( gptr.tedust > 0. )
-							{
-								/* >>chng 05 jun 24, update ThermRate for new tedust
-								 * (will.in), this creates a charging imbalance which
-								 * is tested at the end of the loop over nz, PvH */
-								UpdatePot2( nd, nz );
-							}
-
-							if( trace.lgTrace && trace.lgDustBug )
-							{
-								fprintf( ioQQQ, "  >>loop %ld BracketLo %.6e BracketHi %.6e",
-										 j, TdBracketLo, TdBracketHi );
-							}
-
-							/* this test assures that convergence can only happen if GrainHeat > 0
-							 * and therefore the value of tedust is guaranteed to be valid as well */
-							/* >>chng 04 aug 05, test that gas cooling is converged as well,
-							 * in deep PDRs gas cooling depends critically on grain temperature, PvH */
-							/* >>chng 25 oct 31, add test for thermionic heating of the gas. In extreme
-							 * conditions the themionic rate can become important for the charge and
-							 * temperature balance of the grain and needs to be converged carefully, PvH */
-							if( fabs(gptr.GrainHeatCS-oldHeat2) < HEAT_TOLER*gptr.GrainHeatCS &&
-								fabs(gptr.GasCoolCollCS-oldCool) < HEAT_TOLER_BIN*thermal.ctot &&
-								fabs(gptr.GasHeatThermCS-oldThermionic) < mul_toler*HEAT_TOLER*gptr.GrainHeatCS )
-							{
-								if( trace.lgTrace && trace.lgDustBug )
-									fprintf( ioQQQ, " converged\n" );
-								if( gptr.lgTdustConverged )
-									break;
-							}
-							else
-							{
-								gptr.lgTdustConverged = false;
-							}
-
-							/* update the bracket for the solution */
-							if( gptr.tedust < oldTemp2 )
-								TdBracketHi = oldTemp2;
-							else
-								TdBracketLo = oldTemp2;
-
-							/* GrainTemperature yields a new estimate for tedust, and initially
-							 * that estimate will be used. In most zones this will converge quickly.
-							 * However, sometimes the solution will oscillate and converge very
-							 * slowly. So, as soon as j >= 2 and the bracket is set up, we will
-							 * force convergence by using a bisection search within the bracket */
-							/** \todo	2	this algorithm might be more efficient with Brent */
-
-							/* this test assures that TdBracketHi is initialized */
-							if( TdBracketHi > TdBracketLo )
-							{
-								/* if j >= 2, the solution is converging too slowly
-								 * so force convergence by doing a bisection search */
-								if( ( j >= 2 && TdBracketLo > 0. ) ||
-									gptr.tedust <= TdBracketLo ||
-									gptr.tedust >= TdBracketHi )
-								{
-									gptr.tedust = 0.5*(TdBracketLo + TdBracketHi);
-									/* >>chng 05 jun 22, update ThermRate for new tedust
-									 * (orion_pdr10.in), this creates a charging imbalance
-									 * which is tested after the loop over nz, PvH */
-									UpdatePot2( nd, nz );
-
-									if( trace.lgTrace && trace.lgDustBug )
-										fprintf( ioQQQ, " bisection\n" );
-								}
-								else
-								{
-									if( trace.lgTrace && trace.lgDustBug )
-										fprintf( ioQQQ, " iteration\n" );
-								}
-							}
-							else
-							{
-								if( trace.lgTrace && trace.lgDustBug )
-									fprintf( ioQQQ, " iteration\n" );
-							}
-
-							ASSERT( gptr.tedust >= GRAIN_TMIN && gptr.tedust <= GRAIN_TMAX );
-						}
-
-						if( gptr.lgTdustConverged )
-						{
-							/* update the bracket for the solution */
-							if( gptr.tedust < oldtemp )
-								ChTdBracketHi = oldtemp;
-							else
-								ChTdBracketLo = oldtemp;
-						}
-						else
-						{
-							bool lgBoundErr;
-							double y, x = log(gptr.tedust);
-							/* make sure GrainHeatCS is consistent with value of tedust */
-							splint_safe(gv.dsttmp,gptr.opc->dstems,gptr.opc->dstslp2,NDEMS,x,&y,&lgBoundErr);
-							gptr.GrainHeatCS = exp(y)*gv.bin[nd].cnv_H_pCM3;
-						}
-
-						ASSERT( gptr.GrainHeatCS > 0. );
-						ASSERT( gptr.tedust >= GRAIN_TMIN && gptr.tedust <= GRAIN_TMAX );
-
-						/* delta estimates relative change in electron emission rate
-						 * due to the update in the grain temperature, if it is small
-						 * we won't bother to iterate (which is usually the case)
-						 * the formula assumes that thermionic emission is the only
-						 * process that depends on grain temperature */
-						ratio = gptr.tedust/oldtemp;
-						double ThresEst = gptr.FracPop*gptr.ThresInf;
-						delta = ThresEst*TE1RYD/gptr.tedust*(ratio - 1.);
-						/** \todo	2	use something like log(ThermRatio) + log(delta) ???? */
-						delta = ( delta < 0.9*log(DBL_MAX) ) ?
-							ThermRatio*fabs(POW2(ratio)*exp(delta)-1.) : DBL_MAX;
-
-						lgTryAnotherIter = ( delta > TOLER );
-
-						/* >>chng 06 feb 07, bracket grain temperature to force convergence when oscillating, PvH */
-						if( delta > TOLER )
-						{
-							if( trace.lgTrace && trace.lgDustBug )
-								which = "iteration";
-
-							/* The loop above yields a new estimate for tedust, and initially that
-							 * estimate will be used. In most zones this will converge very quickly.
-							 * However, sometimes the solution will oscillate and converge very
-							 * slowly. So, as soon as i >= 2 and the bracket is set up, we will
-							 * force convergence by using a bisection search within the bracket */
-							/** \todo	2	this algorithm might be more efficient with Brent */
-
-							/* this test assures that ChTdBracketHi is initialized */
-							if( ChTdBracketHi > ChTdBracketLo )
-							{
-								/* if i >= 2, the solution is converging too slowly
-								 * so force convergence by doing a bisection search */
-								if( ( i >= 2 && ChTdBracketLo > 0. ) ||
-									gptr.tedust <= ChTdBracketLo ||
-									gptr.tedust >= ChTdBracketHi )
-								{
-									gptr.tedust = 0.5*(ChTdBracketLo + ChTdBracketHi);
-									if( trace.lgTrace && trace.lgDustBug )
-										which = "bisection";
-								}
-							}
-						}
-
-						if( trace.lgTrace && trace.lgDustBug )
-						{
-							fprintf( ioQQQ, " >>GrainChargeTemp finds %s[%ld] Zg=%ld delta=%.4e, old/new "
-									 "temp=%e %e, bracket lo, hi=%e %e, mul_toler=%e, ",
-									 gv.bin[nd].chDstLab, nz, gptr.DustZ, delta, oldtemp, gptr.tedust,
-									 ChTdBracketLo, ChTdBracketHi, mul_toler );
-							if( delta > TOLER )
-								fprintf( ioQQQ, "doing another %s\n", which.c_str() );
-							else 
-								fprintf( ioQQQ, "converged\n" );
-						}
-					}
-					/* if convergence failed, try again with stricter convergence of the thermionic emissions */
-					mul_toler /= 10.;
-				}
-				if( delta > TOLER )
-				{
-					/* make sure GrainHeatCS is consistent with tedust in case this is the last iteration */
-					bool lgBoundErr;
-					ChargeBin& gptr = gv.bin[nd].chrg(nz);
-					double y, x = log(gptr.tedust);
-					/* make sure GrainHeatCS is consistent with value of tedust */
-					splint_safe(gv.dsttmp,gptr.opc->dstems,gptr.opc->dstslp2,NDEMS,x,&y,&lgBoundErr);
-					gptr.GrainHeatCS = exp(y)*gv.bin[nd].cnv_H_pCM3;
-				}
-			}
-
-			string reason;
-			if( lgTryAnotherIter )
-				reason += " delta";
-
-			/* double-check the charge convergence */
-			auto oldZ0 = gv.bin[nd].chrg(0).DustZ;
-			GrainCharge(nd, &ThermRatio);
-			if( gv.bin[nd].chrg(0).DustZ != oldZ0 )
-			{
-				lgTryAnotherIter = true;
-				reason += " Z0";
-			}
-
-			gv.bin[nd].lgChTdConverged = gv.bin[nd].lgChrgConverged && !lgTryAnotherIter;
-			for( long nz=0; nz < gv.bin[nd].nChrg; ++nz )
-			{
-				if( !gv.bin[nd].chrg(nz).lgTdustConverged )
-				{
-					gv.bin[nd].lgChTdConverged = false;
-					ostringstream oss;
-					oss << " Td[" << nz << "]";
-					reason += oss.str();
-				}
-				/* this test indicates that this charge state was never evaluated at all -> do it now */
-				if( gv.bin[nd].chrg(nz).GasCoolCollCS < -1e100 )
-					GrainTemperature(nd,nz);
-			}
-			if( trace.lgTrace && trace.lgDustBug )
-			{
-				if( reason.size() == 0 )
-					reason = " none";
-				fprintf( ioQQQ, " >>GrainChargeTemp overall convergence: %c reason:%s\n",
-						 TorF(gv.bin[nd].lgChTdConverged), reason.c_str());
-			}
-		}
-		
-		if( !gv.bin[nd].lgChTdConverged )
-		{
-			fprintf( ioQQQ, " PROBLEM  charge/temperature not converged for %s zone %.2f\n",
-					 gv.bin[nd].chDstLab , fnzone );
-			ConvFail("grai","");
-		}
-
-		/* add in ion recombination rates on this grain species */
-		/* ionbal.lgGrainIonRecom is 1 by default, set to 0 with
-		 * no grain neutralization command */
-		if( ionbal.lgGrainIonRecom )
-			GrainChrgTransferRates(nd);
-
-		/* >>chng 04 jan 31, moved call to UpdateRadius2 outside loop, PvH */
-
+	/* update the heating and cooling rates */
+	for( size_t nd=0; nd < gv.bin.size(); nd++ )
+	{
 		/* total heating of current grain type */
 		gv.bin[nd].GrainHeatBin = 0.;
 
@@ -1724,7 +1417,7 @@ STATIC void GrainChargeTemp()
 
 		gv.bin[nd].AvTemp = 0.;
 
-		for( nz=0; nz < gv.bin[nd].nChrg; nz++ )
+		for( long nz=0; nz < gv.bin[nd].nChrg; nz++ )
 		{
 			const ChargeBin& gptr = gv.bin[nd].chrg(nz);
 
@@ -1770,14 +1463,6 @@ STATIC void GrainChargeTemp()
 			gv.bin[nd].AvTemp += gptr.FracPop*gptr.tedust;
 			/*  save for later possible printout */
 			gv.bin[nd].TeGrainMax = max(gv.bin[nd].TeGrainMax,gptr.tedust);
-
-			if( trace.lgTrace && trace.lgDustBug )
-			{
-				fprintf(ioQQQ,"     %s[%ld] Zg=%ld FracPop %.6f Grainheat %.5e GasCoolColl %.5e" , 
-						gv.bin[nd].chDstLab, nz, gptr.DustZ, gptr.FracPop, gptr.GrainHeatCS, gptr.GasCoolCollCS );
-				fprintf(ioQQQ," GasHeatPhotoEl %.5e GasHeatTherm %.5e GrainHeatChem %.5e\n\n" , 
-						gptr.GasHeatPhotoElCS, gptr.GasHeatThermCS, gptr.GrainHeatChemEnCS );
-			}
 		}
 	}
 
@@ -1811,7 +1496,7 @@ STATIC void GrainChargeTemp()
  	}
 
 	/* >>chng 04 aug 06, added test of convergence of the net gas heating/cooling, PvH */
-	GasHeatNet = gv.GasHeatPhotoEl + gv.GasHeatTherm - gv.GasCoolColl;
+	double GasHeatNet = gv.GasHeatPhotoEl + gv.GasHeatTherm - gv.GasCoolColl;
 
 	/* >>chng 04 sep 15, add test for convergence of gv.TotalEden, PvH */
 	if( nzone != gv.nzone || !fp_equal(phycon.te,gv.GrnRecomTe) ||
@@ -1845,6 +1530,8 @@ STATIC void GrainChargeTemp()
 	   gv.GasHeatNet, GasHeatNet, gv.TotalEden, oldTotalEden, TorF(conv.lgConvIoniz) ); */
 	/* printf( "DEBUG %.2f %e %e\n", fnzone, phycon.te, dense.eden ); */
 
+	/* >>chng 04 jan 31, moved call to UpdateRadius2 outside loop, PvH */
+
 	/* update total grain opacities in gv.dstab and gv.dstsc,
 	 * they depend on grain charge and may depend on depth
 	 * also add in the photo-dissociation cs in gv.dstab */
@@ -1870,14 +1557,14 @@ STATIC void GrainChargeTemp()
 		{
 			fprintf( ioQQQ, "     %.2f Grain surface charge transfer rates\n", fnzone );
 
-			for( nelem=0; nelem < LIMELM; nelem++ )
+			for( long nelem=0; nelem < LIMELM; nelem++ )
 			{
 				if( dense.lgElmtOn[nelem] )
 				{
 					printf( "      %s:", elementnames.chElementSym[nelem] );
-					for( ion=dense.IonLow[nelem]; ion <= dense.IonHigh[nelem]; ++ion )
+					for( long ion=dense.IonLow[nelem]; ion <= dense.IonHigh[nelem]; ++ion )
 					{
-						for( ion_to=0; ion_to <= nelem+1; ion_to++ )
+						for( long ion_to=0; ion_to <= nelem+1; ion_to++ )
 						{
 							if( gv.GrainChTrRate[nelem][ion][ion_to] > 0.f )
 							{
@@ -1898,7 +1585,7 @@ STATIC void GrainChargeTemp()
 		for( size_t nd=0; nd < gv.bin.size(); nd++ )
 		{
 			double sum = 0.;
-			for( nz=0; nz < gv.bin[nd].nChrg; nz++ )
+			for( long nz=0; nz < gv.bin[nd].nChrg; nz++ )
 			{
 				sum += gv.bin[nd].chrg(nz).FracPop*(double)gv.bin[nd].chrg(nz).DustZ*
 					gv.bin[nd].cnv_GR_pCM3;
@@ -1927,6 +1614,324 @@ STATIC void GrainChargeTemp()
 	}
 }
 
+/* iterate grain charge and temperature for a single size bin*/
+STATIC void GrainChargeTemp(long nd)
+{
+	DEBUG_ENTRY( GrainChargeTemp() );
+
+	long relax = ( conv.lgSearch ) ? 5 : 1;
+
+	/* >>chng 02 nov 11, added test for the presence of PAHs in the ionized region, PvH */
+	if( gv.bin[nd].matType == MAT_PAH || gv.bin[nd].matType == MAT_PAH2 )
+	{
+		if( dense.xIonDense[ipHYDROGEN][1]/dense.gas_phase[ipHYDROGEN] > 0.50 )
+		{
+			gv.bin[nd].lgPAHsInIonizedRegion = true;
+		}
+	}
+
+	/* >>chng 01 sep 13, dynamically allocate backup store, remove ncell dependence, PvH */
+	/* allocate data inside loop to avoid accidental spillover to next iteration */
+	/* >>chng 04 jan 18, no longer delete and reallocate data inside loop to speed up the code, PvH */
+	NewChargeData(nd);
+
+	if( trace.lgTrace && trace.lgDustBug )
+	{
+		fprintf( ioQQQ, " >>GrainChargeTemp starting grain %s\n",
+				 gv.bin[nd].chDstLab );
+	}
+
+	bool lgTryAnotherIter = true;
+	double ThermRatio;
+	gv.bin[nd].lgChTdConverged = false;
+	for( long l=0; l < 20*relax && !gv.bin[nd].lgChTdConverged; ++l )
+	{
+		for( long nz=0; nz < gv.bin[nd].nChrg; nz++ )
+		{
+			double mul_toler = 0.1;
+			double delta = 2.*TOLER;
+			for( int k=0; k < 3 && delta > TOLER; ++k )
+			{
+				double ChTdBracketLo = 0., ChTdBracketHi = -DBL_MAX;
+
+				/* >>chng 01 nov 29, relax max no. of iterations during initial search */
+				for( long i=0; i < relax*CT_LOOP_MAX && delta > TOLER; ++i )
+				{
+					/* solve for charge using previous estimate for grain temp
+					 * grain temp only influences thermionic emissions
+					 * Thermratio is fraction thermionic emissions contribute
+					 * to the total electron loss rate of the grain */
+					GrainCharge(nd,&ThermRatio);
+
+					/* GrainCharge() may change the charge bracket, so this assignment needs to be later */
+					ChargeBin& gptr = gv.bin[nd].chrg(nz);
+
+					string which;
+					double TdBracketLo = 0., TdBracketHi = -DBL_MAX;
+					double oldtemp = gptr.tedust;
+
+					/* when thermionic emissions are important, this can destabilize the
+					 * grain charge algorithm since thermionic rates depend critically on
+					 * the grain temperature, which has not been determined accurately yet */
+					if( gv.bin[nd].lgChrgConverged )
+						GrainHeatCor(nd);
+					else
+					{
+						gv.bin[nd].RateUp = 1.e100;
+						gv.bin[nd].RateDn = 1.e100;
+						for( long nz=0; nz < gv.bin[nd].nChrg; nz++ )
+							gv.bin[nd].chrg(nz).GrainHeatCorCS = 0.;
+					}
+
+					ASSERT( gptr.GrainHeatCS > 0. );
+					ASSERT( gptr.tedust >= GRAIN_TMIN && gptr.tedust <= GRAIN_TMAX );
+
+					/* >>chng 04 may 31, in conditions where collisions become an important
+					 * heating/cooling source (e.g. gas that is predominantly heated by cosmic
+					 * rays), the heating rate depends strongly on the assumed dust temperature.
+					 * hence it is necessary to iterate for the dust temperature. PvH */
+					gptr.lgTdustConverged = false;
+					for( long j=0; j < relax*T_LOOP_MAX; ++j )
+					{
+						double oldTemp2 = gptr.tedust;
+						double oldHeat2 = gptr.GrainHeatCS;
+						double oldCool = gptr.GasCoolCollCS;
+						double oldThermionic = gptr.GasHeatThermCS;
+
+						/* now solve grain temp using new value for grain potential */
+						GrainTemperature(nd,nz);
+
+						if( gptr.tedust > 0. )
+						{
+							/* >>chng 05 jun 24, update ThermRate for new tedust
+							 * (will.in), this creates a charging imbalance which
+							 * is tested at the end of the loop over nz, PvH */
+							UpdatePot2( nd, nz );
+						}
+
+						if( trace.lgTrace && trace.lgDustBug )
+						{
+							fprintf( ioQQQ, "  >>loop %ld BracketLo %.6e BracketHi %.6e",
+									 j, TdBracketLo, TdBracketHi );
+						}
+
+						/* this test assures that convergence can only happen if GrainHeat > 0
+						 * and therefore the value of tedust is guaranteed to be valid as well */
+						/* >>chng 04 aug 05, test that gas cooling is converged as well,
+						 * in deep PDRs gas cooling depends critically on grain temperature, PvH */
+						/* >>chng 25 oct 31, add test for thermionic heating of the gas. In extreme
+						 * conditions the themionic rate can become important for the charge and
+						 * temperature balance of the grain and needs to be converged carefully, PvH */
+						if( fabs(gptr.GrainHeatCS-oldHeat2) < HEAT_TOLER*gptr.GrainHeatCS &&
+							fabs(gptr.GasCoolCollCS-oldCool) < HEAT_TOLER_BIN*thermal.ctot &&
+							fabs(gptr.GasHeatThermCS-oldThermionic) < mul_toler*HEAT_TOLER*gptr.GrainHeatCS )
+						{
+							if( trace.lgTrace && trace.lgDustBug )
+								fprintf( ioQQQ, " converged\n" );
+							if( gptr.lgTdustConverged )
+								break;
+						}
+						else
+						{
+							gptr.lgTdustConverged = false;
+						}
+
+						/* update the bracket for the solution */
+						if( gptr.tedust < oldTemp2 )
+							TdBracketHi = oldTemp2;
+						else
+							TdBracketLo = oldTemp2;
+
+						/* GrainTemperature yields a new estimate for tedust, and initially
+						 * that estimate will be used. In most zones this will converge quickly.
+						 * However, sometimes the solution will oscillate and converge very
+						 * slowly. So, as soon as j >= 2 and the bracket is set up, we will
+						 * force convergence by using a bisection search within the bracket */
+						/** \todo	2	this algorithm might be more efficient with Brent */
+
+						/* this test assures that TdBracketHi is initialized */
+						if( TdBracketHi > TdBracketLo )
+						{
+							/* if j >= 2, the solution is converging too slowly
+							 * so force convergence by doing a bisection search */
+							if( ( j >= 2 && TdBracketLo > 0. ) ||
+								gptr.tedust <= TdBracketLo ||
+								gptr.tedust >= TdBracketHi )
+							{
+								gptr.tedust = 0.5*(TdBracketLo + TdBracketHi);
+								/* >>chng 05 jun 22, update ThermRate for new tedust
+								 * (orion_pdr10.in), this creates a charging imbalance
+								 * which is tested after the loop over nz, PvH */
+								UpdatePot2( nd, nz );
+
+								if( trace.lgTrace && trace.lgDustBug )
+									fprintf( ioQQQ, " bisection\n" );
+							}
+							else
+							{
+								if( trace.lgTrace && trace.lgDustBug )
+									fprintf( ioQQQ, " iteration\n" );
+							}
+						}
+						else
+						{
+							if( trace.lgTrace && trace.lgDustBug )
+								fprintf( ioQQQ, " iteration\n" );
+						}
+
+						ASSERT( gptr.tedust >= GRAIN_TMIN && gptr.tedust <= GRAIN_TMAX );
+					}
+
+					if( gptr.lgTdustConverged )
+					{
+						/* update the bracket for the solution */
+						if( gptr.tedust < oldtemp )
+							ChTdBracketHi = oldtemp;
+						else
+							ChTdBracketLo = oldtemp;
+					}
+					else
+					{
+						bool lgBoundErr;
+						double y, x = log(gptr.tedust);
+						/* make sure GrainHeatCS is consistent with value of tedust */
+						splint_safe(gv.dsttmp,gptr.opc->dstems,gptr.opc->dstslp2,NDEMS,x,&y,&lgBoundErr);
+						gptr.GrainHeatCS = exp(y)*gv.bin[nd].cnv_H_pCM3;
+					}
+
+					ASSERT( gptr.GrainHeatCS > 0. );
+					ASSERT( gptr.tedust >= GRAIN_TMIN && gptr.tedust <= GRAIN_TMAX );
+
+					/* delta estimates relative change in electron emission rate
+					 * due to the update in the grain temperature, if it is small
+					 * we won't bother to iterate (which is usually the case)
+					 * the formula assumes that thermionic emission is the only
+					 * process that depends on grain temperature */
+					double ratio = gptr.tedust/oldtemp;
+					double ThresEst = gptr.FracPop*gptr.ThresInf;
+					delta = ThresEst*TE1RYD/gptr.tedust*(ratio - 1.);
+					/** \todo	2	use something like log(ThermRatio) + log(delta) ???? */
+					delta = ( delta < 0.9*log(DBL_MAX) ) ?
+						ThermRatio*fabs(POW2(ratio)*exp(delta)-1.) : DBL_MAX;
+
+					lgTryAnotherIter = ( delta > TOLER );
+
+					/* >>chng 06 feb 07, bracket grain temperature to force convergence when oscillating, PvH */
+					if( delta > TOLER )
+					{
+						if( trace.lgTrace && trace.lgDustBug )
+							which = "iteration";
+
+						/* The loop above yields a new estimate for tedust, and initially that
+						 * estimate will be used. In most zones this will converge very quickly.
+						 * However, sometimes the solution will oscillate and converge very
+						 * slowly. So, as soon as i >= 2 and the bracket is set up, we will
+						 * force convergence by using a bisection search within the bracket */
+						/** \todo	2	this algorithm might be more efficient with Brent */
+
+						/* this test assures that ChTdBracketHi is initialized */
+						if( ChTdBracketHi > ChTdBracketLo )
+						{
+							/* if i >= 2, the solution is converging too slowly
+							 * so force convergence by doing a bisection search */
+							if( ( i >= 2 && ChTdBracketLo > 0. ) ||
+								gptr.tedust <= ChTdBracketLo ||
+								gptr.tedust >= ChTdBracketHi )
+							{
+								gptr.tedust = 0.5*(ChTdBracketLo + ChTdBracketHi);
+								if( trace.lgTrace && trace.lgDustBug )
+									which = "bisection";
+							}
+						}
+					}
+
+					if( trace.lgTrace && trace.lgDustBug )
+					{
+						fprintf( ioQQQ, " >>GrainChargeTemp finds %s[%ld] Zg=%ld delta=%.4e, old/new "
+								 "temp=%e %e, bracket lo, hi=%e %e, mul_toler=%e, ",
+								 gv.bin[nd].chDstLab, nz, gptr.DustZ, delta, oldtemp, gptr.tedust,
+								 ChTdBracketLo, ChTdBracketHi, mul_toler );
+						if( delta > TOLER )
+							fprintf( ioQQQ, "doing another %s\n", which.c_str() );
+						else 
+							fprintf( ioQQQ, "converged\n" );
+					}
+				}
+				/* if convergence failed, try again with stricter convergence of the thermionic emissions */
+				mul_toler /= 10.;
+			}
+			if( delta > TOLER )
+			{
+				/* make sure GrainHeatCS is consistent with tedust in case this is the last iteration */
+				bool lgBoundErr;
+				ChargeBin& gptr = gv.bin[nd].chrg(nz);
+				double y, x = log(gptr.tedust);
+				/* make sure GrainHeatCS is consistent with value of tedust */
+				splint_safe(gv.dsttmp,gptr.opc->dstems,gptr.opc->dstslp2,NDEMS,x,&y,&lgBoundErr);
+				gptr.GrainHeatCS = exp(y)*gv.bin[nd].cnv_H_pCM3;
+			}
+		}
+
+		string reason;
+		if( lgTryAnotherIter )
+			reason += " delta";
+
+		/* double-check the charge convergence */
+		auto oldZ0 = gv.bin[nd].chrg(0).DustZ;
+		GrainCharge(nd, &ThermRatio);
+		if( gv.bin[nd].chrg(0).DustZ != oldZ0 )
+		{
+			lgTryAnotherIter = true;
+			reason += " Z0";
+		}
+
+		gv.bin[nd].lgChTdConverged = gv.bin[nd].lgChrgConverged && !lgTryAnotherIter;
+		for( long nz=0; nz < gv.bin[nd].nChrg; ++nz )
+		{
+			if( !gv.bin[nd].chrg(nz).lgTdustConverged )
+			{
+				gv.bin[nd].lgChTdConverged = false;
+				ostringstream oss;
+				oss << " Td[" << nz << "]";
+				reason += oss.str();
+			}
+			/* this test indicates that this charge state was never evaluated at all -> do it now */
+			if( gv.bin[nd].chrg(nz).GasCoolCollCS < -1e100 )
+				GrainTemperature(nd,nz);
+		}
+		if( trace.lgTrace && trace.lgDustBug )
+		{
+			if( reason.size() == 0 )
+				reason = " none";
+			fprintf( ioQQQ, " >>GrainChargeTemp overall convergence: %c reason:%s\n",
+					 TorF(gv.bin[nd].lgChTdConverged), reason.c_str());
+
+			for( long nz=0; nz < gv.bin[nd].nChrg; nz++ )
+			{
+				const ChargeBin& gptr = gv.bin[nd].chrg(nz);
+
+				fprintf(ioQQQ,"     %s[%ld] Zg=%ld FracPop %.6f Grainheat %.5e GasCoolColl %.5e" , 
+						gv.bin[nd].chDstLab, nz, gptr.DustZ, gptr.FracPop, gptr.GrainHeatCS, gptr.GasCoolCollCS );
+				fprintf(ioQQQ," GasHeatPhotoEl %.5e GasHeatTherm %.5e GrainHeatChem %.5e\n" , 
+						gptr.GasHeatPhotoElCS, gptr.GasHeatThermCS, gptr.GrainHeatChemEnCS );
+			}
+			fprintf(ioQQQ, "\n");
+		}
+	}
+		
+	if( !gv.bin[nd].lgChTdConverged )
+	{
+		fprintf( ioQQQ, " PROBLEM  charge/temperature not converged for %s zone %.2f\n",
+				 gv.bin[nd].chDstLab , fnzone );
+		ConvFail("grai","");
+	}
+
+	/* add in ion recombination rates on this grain species */
+	/* ionbal.lgGrainIonRecom is 1 by default, set to 0 with
+	 * no grain neutralization command */
+	if( ionbal.lgGrainIonRecom )
+		GrainChrgTransferRates(nd);
+}
 
 STATIC void GrainCharge(size_t nd,
 						double *ThermRatio) /* ratio of thermionic to total rate */
@@ -2263,7 +2268,6 @@ STATIC void GrainCharge(size_t nd,
 		fprintf( ioQQQ, "\n" );
 	}
 }
-
 
 /* grain electron recombination rates for single charge state */
 STATIC double GrainElecRecomb1(size_t nd,
